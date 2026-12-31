@@ -101,9 +101,51 @@ body{background:#090f1d;color:#edf3ff}
  #grid .cover{height:180px}
 }
 
+
+#sidebar{position:fixed;inset:0 auto 0 0;width:238px;padding:26px 16px 18px;background:linear-gradient(180deg,#101b2d,#0d1727);border-right:1px solid #253650;display:flex;flex-direction:column;gap:7px;z-index:8}
+.brand{display:flex;align-items:center;gap:12px;padding:3px 10px 28px;font-size:22px;font-weight:780;letter-spacing:-.7px;color:#f4f7ff}
+.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(145deg,#3278ee,#655fe5);color:white;font-weight:850}
+.nav-caption{padding:8px 12px;color:#7186a6;font-size:10px;font-weight:800;letter-spacing:1.6px}
+.nav-item{display:flex;align-items:center;gap:13px;text-align:left;width:100%;padding:12px 14px;border:1px solid transparent;background:transparent;color:#b6c4d9;border-radius:12px;min-height:46px;font-size:14px;font-weight:620;box-shadow:none}
+.nav-item span{font-size:18px;width:20px;text-align:center;color:#91a9ca}
+.nav-item.active{background:#1d4f9c;color:white;border-color:#3978d5}
+.nav-item:disabled{opacity:.55;cursor:default}
+.sidebar-spacer{flex:1}.sidebar-foot{font-size:11px;color:#7186a6;padding:14px 10px 0;border-top:1px solid #253650}
+#lib{margin-left:238px;position:relative;display:flex;align-items:center;gap:10px;padding:23px 3.5vw 25px;background:linear-gradient(120deg,#111e33,#101a2b);border:0;border-bottom:1px solid #263852;box-shadow:none}
+#lib h1{font-size:25px;letter-spacing:-.8px;margin:0 auto 0 0}#lib h1:before{display:none}
+#lib:after{content:"Your personal workspace";position:absolute;left:3.5vw;bottom:4px;color:#7f92af;font-size:11px;pointer-events:none}
+#lib #search{flex:0 1 230px;max-width:250px;min-width:130px;height:42px;border-radius:11px}
+#grid{margin-left:238px;max-width:none;min-height:calc(100vh - 104px);padding:34px 3.5vw 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,220px));align-content:start;gap:24px}
+#grid:before{content:"Documents";font-size:23px;letter-spacing:-.6px;margin-bottom:0}
+#grid:after{content:"Your notebooks and imported documents";font-size:12px;color:#8194b1;margin-top:-22px;margin-bottom:0}
+#grid .cover{height:250px;border-radius:9px 17px 17px 9px;box-shadow:0 12px 30px #0005;border:1px solid #ffffff24;border-left:5px solid #ffffff50}
+#grid .cover:after{content:"✧";font-size:22px;top:17px;inset-inline-start:auto;inset-inline-end:17px}
+#bar{position:sticky;top:0;z-index:7;background:#1555c5;border:0;border-radius:0;padding:9px 14px;box-shadow:0 5px 20px #02071155;gap:6px}
+#bar button,#bar select,#bar input{background:#174b9f;border:1px solid #ffffff24;color:#fff;border-radius:9px;min-height:38px}
+#bar button.on{background:#eaf2ff;color:#1555c5;border-color:#eaf2ff;box-shadow:none}
+#stage{min-height:calc(100vh - 60px);padding:26px;background:#e9edf4;background-image:radial-gradient(#cdd5e2 .7px,transparent .7px);background-size:16px 16px}
+#stage canvas{border-radius:2px;box-shadow:0 7px 28px #16243a38}
+#thumbs{background:#dce3ed;border-color:#c4cfdd}#thumbs canvas{border:1px solid #aebbd0}
+body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
+@media(max-width:760px){
+#sidebar{inset:auto 0 0;width:auto;height:62px;padding:5px 8px;flex-direction:row;justify-content:space-around;align-items:center;border-right:0;border-top:1px solid #253650;background:#0d1727}
+.brand,.nav-caption,.sidebar-spacer,.sidebar-foot{display:none}
+.nav-item{width:auto;min-width:48px;min-height:48px;padding:7px 10px;justify-content:center;font-size:0;gap:0}.nav-item span{font-size:20px}
+#lib{margin-left:0;padding:17px 14px 25px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#lib h1{grid-column:1/-1;font-size:23px}#lib:after{left:14px;bottom:3px;font-size:10px}
+#lib #search{grid-column:1/-1;max-width:none;width:100%;height:43px;order:2}
+#lib #folder,#lib #new,#lib>label,#lib>#lang{grid-column:span 1;min-width:0}
+#lib>label>button{width:100%}#lib>#bak,#lib>#res{display:none}
+#grid{margin-left:0;padding:26px 14px 90px;min-height:calc(100vh - 230px);grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#grid:before{font-size:20px}#grid .cover{height:205px;padding:13px;font-size:15px}
+#bar{gap:5px;padding:7px;top:0}#bar button,#bar select{font-size:12px;padding:7px 9px;min-height:36px}
+#stage{padding:12px 4px 78px;min-height:calc(100vh - 50px)}
+}
+
 </style>
 </head>
 <body>
+<aside id="sidebar"><div class="brand"><span class="brand-mark">D</span>Digital Notes</div><div class="nav-caption">LIBRARY</div><button class="nav-item active"><span>▦</span>Documents</button><button class="nav-item" disabled><span>☆</span>Favorites</button><button class="nav-item" disabled><span>♧</span>Shared</button><button class="nav-item" disabled><span>▤</span>Marketplace</button><div class="sidebar-spacer"></div><button class="nav-item" disabled><span>⌫</span>Trash</button><div class="sidebar-foot">Your ideas, beautifully organized.</div></aside>
 <header id="lib">
 <h1>Digital Notes</h1>
 <input id="search" type="search"><select id="folder"></select>
@@ -156,7 +198,7 @@ function library(){folders();const q=$('search').value.toLowerCase(),g=$('grid')
  const list=books.filter(b=>(b.name.toLowerCase().includes(q)||found(b,q)>=0)&&(!$('folder').value||b.folder==$('folder').value)).sort((a,b)=>b.at-a.at);
  if(!list.length)g.textContent=t('empty');
  for(const b of list){const e=document.createElement('button');e.className='cover';e.style.background=b.cover?`url(${b.cover}) center/cover`:b.color;e.textContent=b.name;e.onclick=()=>{open(b);if(q&&found(b,q)>=0)go(found(b,q))};g.append(e)}}
-function show(ed){$('lib').hidden=$('grid').hidden=ed;$('bar').hidden=$('stage').hidden=!ed;$('thumbs').hidden=true}
+function show(ed){document.body.classList.toggle('is-editor',ed);$('lib').hidden=$('grid').hidden=ed;$('bar').hidden=$('stage').hidden=!ed;$('thumbs').hidden=true}
 function open(b){nb=b;pi=0;hist.clear();show(true);save();render()}
 function create(name,pages){const colors=['#1f3a68','#4b5fa8','#6b4fa0','#2d6a80'];
  const b={id:crypto.randomUUID(),name,color:colors[books.length%4],pages,at:Date.now()};books.push(b);open(b)}
