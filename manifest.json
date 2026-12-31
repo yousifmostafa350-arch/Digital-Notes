@@ -1,1 +1,16 @@
-{"name":"Digital Notes","short_name":"Notes","start_url":"./","display":"standalone","background_color":"#14213d","theme_color":"#14213d","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "Digital Notes",
+  "short_name": "Notes",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#14213d",
+  "theme_color": "#14213d",
+  "icons": [
+    {
+      "src": "icon.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ]
+}
