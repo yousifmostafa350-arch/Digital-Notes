@@ -279,7 +279,7 @@ cv.onpointermove=e=>{if(!cur||e.pointerId!=cur.id)return;const q=point(e),m=cur.
   sel=m.old.map(s=>({...s,w:s.w*Math.sqrt(fx*fy),p:s.p.map(([a,b,r])=>[m.x+(a-m.x)*fx+dx,m.y+(b-m.y)*fy+dy,r])}));page().strokes=m.all.map(s=>m.old.includes(s)?sel[m.old.indexOf(s)]:s);redraw();return}
  if(cur.k)cur.p[1]=q;else cur.p.push(q);cx.drawImage(cache,0,0);cx.save();cx.scale(2,2);
  if(tool=='lasso'){cx.setLineDash([6,4]);cx.strokeStyle='#8b73d9';cx.beginPath();cur.p.forEach(a=>cx.lineTo(a[0],a[1]));cx.stroke()}else stroke(cx,cur);cx.restore()};
-cv.onpointerup=cv.onpointercancel=e=>{if(!cur||e.pointerId!=cur.id)return;const d=cur;cur=null;
+cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerType=='pen')pen=false;if(!cur||e.pointerId!=cur.id)return;const d=cur;cur=null;
  if(d.edit)return save();if(tool=='erase')return;
  if(tool=='lasso'){sel=page().strokes.filter(s=>{const h=hull(s);return h.filter(a=>inside(a,d.p)).length>h.length/2});overlay();return}
  const{c,w,hi,st,k,p,opacity}=d;put({c,w,hi,st,k,p,opacity})};
