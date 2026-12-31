@@ -58,6 +58,49 @@ label{display:inline-flex;align-items:center}
 @media(max-width:640px){header#lib{padding:14px 14px;gap:8px}h1{width:100%;font-size:24px;margin-bottom:5px}#search{max-width:none;min-width:0;flex:1 1 100%;order:3}#folder{flex:1;min-width:0}#new{flex:1}#lib>button,#lib>label{flex:1}#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:18px 14px}#grid .cover{height:205px;padding:13px;font-size:15px}#bar{padding:9px;gap:6px}#bar button{padding:8px 10px;font-size:13px}#stage{padding:10px 5px}}
 @media(max-width:360px){#grid{grid-template-columns:1fr 1fr}#grid .cover{height:180px}}
 
+
+/* Workspace redesign: clear hierarchy, mobile-first controls and notebook gallery */
+body{background:#090f1d;color:#edf3ff}
+#lib{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:24px clamp(16px,4vw,48px) 20px;background:linear-gradient(135deg,#111e35f5,#101a2df5);border-bottom:1px solid #263a59;box-shadow:0 12px 32px #02071155}
+#lib h1{grid-column:1/-1;width:auto;margin:0 0 4px;font-size:clamp(26px,3vw,34px);letter-spacing:-.8px}
+#lib h1:before{width:42px;height:42px;vertical-align:-10px;border-radius:13px}
+#lib #search{grid-column:1/-1;width:100%;max-width:none;min-width:0;height:48px;padding-inline:16px;background:#091323;border-color:#2b4162;border-radius:14px}
+#lib #folder{grid-column:span 2;min-width:0;width:100%}
+#lib #new{grid-column:span 2;width:100%;min-width:0}
+#lib>label{grid-column:span 2;min-width:0;width:100%}
+#lib>label>button{width:100%}
+#lib>#bak,#lib>#res,#lib>#lang{grid-column:span 1;width:100%;min-width:0}
+#lib button,#lib select{min-height:46px;border-radius:13px}
+#grid{max-width:1320px;min-height:calc(100vh - 245px);align-content:start;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:24px;padding:30px clamp(16px,4vw,48px) 60px}
+#grid:before{content:"Your workspace";display:block;grid-column:1/-1;color:#f1f5ff;font-size:21px;font-weight:750;letter-spacing:-.4px;margin:0 0 -12px}
+#grid:after{content:"Pick up where you left off, or create a notebook for a new idea.";display:block;grid-column:1/-1;grid-row:2;color:#91a4c2;font-size:13px;margin-top:-24px;margin-bottom:0}
+#grid .cover{height:270px;width:100%;padding:20px;border-radius:12px 20px 20px 12px;border:1px solid #ffffff24;border-inline-start:6px solid #ffffff42;box-shadow:0 14px 34px #0005;justify-content:flex-start;align-items:flex-end;text-align:start;font-size:18px}
+#grid .cover:after{content:"OPEN NOTEBOOK  ↗";top:18px;inset-inline-start:20px;inset-inline-end:auto;font-size:10px;letter-spacing:1.2px;font-weight:750;color:#ffffffb8}
+#grid .cover:before{background:linear-gradient(160deg,#ffffff22,transparent 40%,#02081780)}
+#grid .cover:hover{transform:translateY(-4px);box-shadow:0 22px 42px #0007}
+#bar{top:0;padding:10px 12px;background:#0d1728f5;border-bottom:1px solid #2a3d59}
+#stage{min-height:calc(100vh - 65px);background:radial-gradient(ellipse at center,#1a2b43 0,transparent 70%)}
+@media(max-width:640px){
+ #lib{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:18px 15px 16px}
+ #lib h1{grid-column:1/-1;font-size:25px;margin-bottom:3px}
+ #lib h1:before{width:37px;height:37px}
+ #lib #search{grid-column:1/-1;height:48px;order:initial}
+ #lib #folder,#lib #new,#lib>label{grid-column:span 1;min-width:0}
+ #lib>#bak,#lib>#res,#lib>#lang{grid-column:span 1}
+ #lib button,#lib select{font-size:14px;padding:9px 10px;min-height:44px}
+ #grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:23px 14px 40px;min-height:calc(100vh - 300px)}
+ #grid:before{font-size:19px;margin-bottom:-8px}
+ #grid:after{font-size:12px;margin-top:-17px}
+ #grid .cover{height:205px;padding:13px;font-size:15px;border-radius:9px 15px 15px 9px}
+ #grid .cover:after{top:13px;inset-inline-start:13px;font-size:8px;letter-spacing:.7px}
+}
+@media(max-width:360px){
+ #lib{padding-inline:11px;gap:7px}
+ #lib button,#lib select{font-size:13px;padding-inline:7px}
+ #grid{gap:10px;padding-inline:11px}
+ #grid .cover{height:180px}
+}
+
 </style>
 </head>
 <body>
