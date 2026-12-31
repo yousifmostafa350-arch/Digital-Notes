@@ -144,6 +144,37 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 
 .modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:18px;background:#020713bb;backdrop-filter:blur(12px)}.modal-card{width:min(100%,520px);padding:25px;border:1px solid #334b70;border-radius:22px;background:linear-gradient(145deg,#17263e,#0e192b);box-shadow:0 30px 90px #0009}.modal-head{display:flex;align-items:start;justify-content:space-between;margin-bottom:24px}.modal-head small{color:#83a8e6;font-size:10px;letter-spacing:1.5px;font-weight:800}.modal-head h2{margin:5px 0 0;font-size:25px}.field-label{display:block;color:#aebed5;font-size:12px;font-weight:700;margin:15px 0 7px}#bookName{width:100%;background:#091425;padding:13px}.modal-grid{display:grid;grid-template-columns:110px 1fr;gap:14px}.modal-grid input,.modal-grid select{width:100%;height:46px}.cover-preview{height:145px;margin:22px 0;border-radius:12px 18px 18px 12px;border-left:7px solid #ffffff55;background:#315b9b;display:flex;flex-direction:column;justify-content:space-between;padding:16px;box-shadow:0 12px 25px #0005}.cover-preview span{font-size:10px;letter-spacing:1.4px;color:#ffffffa8}.cover-preview b{font-size:20px}.primary-action{width:100%;background:linear-gradient(135deg,#3978db,#786ef0);border:0;color:white;padding:13px}.pen-setting{display:flex;align-items:center;gap:5px;color:#d9e5f7;font-size:11px;white-space:nowrap}.pen-setting input{width:65px}@media(max-width:760px){.pen-setting{display:none}.modal-card{padding:20px}}
 .page-thumb{min-width:118px;max-width:150px;padding:7px;border:1px solid #293d5d;border-radius:12px;background:#101d30;cursor:grab}.page-thumb.selected{border-color:#78a9ff;box-shadow:0 0 0 1px #78a9ff55}.page-thumb.drag-over{border-color:#9b8cff;background:#1b2e4c}.page-preview{display:block;width:100%;height:auto;aspect-ratio:800/1131;object-fit:contain;background:white;border-radius:5px}.page-thumb-foot{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:7px;font-size:11px}.page-thumb-foot div{display:flex;gap:3px}.page-thumb-foot button{padding:3px 7px;font-size:12px;border-radius:6px}.page-thumb-foot span{color:#b7c8e0}#thumbs{display:flex;gap:10px;overflow:auto;padding:12px 4px;align-items:start;max-width:100%}#thumbs[hidden]{display:none!important}#pressure{accent-color:#7faeff}
+
+/* Goodnotes-inspired icon toolbar and floating tool controls */
+#bar{height:58px;min-height:58px;display:flex;align-items:center;gap:5px;padding:7px 12px;background:#1555c5;border:0;box-shadow:0 4px 18px #07152d38;overflow:visible;z-index:20}
+#bar button{width:39px;height:40px;min-width:39px;min-height:40px;padding:0;display:grid;place-items:center;border:1px solid transparent;border-radius:10px;background:transparent;color:#f5f8ff;box-shadow:none;flex:none}
+#bar button:hover{background:#ffffff19;transform:none;border-color:#ffffff24}
+#bar button.on{background:#eaf2ff;color:#1555c5;border-color:#eaf2ff;box-shadow:none}
+#bar button svg{width:22px;height:22px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#bar #back{width:34px;min-width:34px;margin-right:2px}
+.toolbar-book-title{color:#fff;font-size:13px;font-weight:650;white-space:nowrap;max-width:145px;overflow:hidden;text-overflow:ellipsis;margin-right:auto}
+#bar #num{font-size:11px;color:#e5edff;white-space:nowrap;min-width:42px;text-align:center}
+#bar #status{font-size:10px;white-space:nowrap;color:#d8e7ff}
+#bar #moreTools{margin-left:2px}
+#toolDock{position:fixed;z-index:24;left:12px;top:82px;width:174px;padding:13px;background:rgba(12,17,29,.96);border:1px solid #ffffff20;border-radius:19px;box-shadow:0 14px 38px #0006;backdrop-filter:blur(18px);color:#f3f6ff;display:grid;gap:10px}
+#toolDock[hidden]{display:none!important}
+.dock-grip{text-align:center;color:#8391a8;letter-spacing:4px;font-size:12px;line-height:10px}
+.dock-field{display:grid;gap:5px;font-size:11px;color:#dce6f7}
+.dock-field select{width:100%;min-height:34px;padding:5px 8px;background:#202a3b;color:#fff;border:1px solid #39465c;border-radius:9px;font-size:11px}
+.dock-field input[type=range]{width:100%;accent-color:#6ea8ff}
+.dock-field input[type=color]{width:100%;height:34px;padding:3px;background:#202a3b;border:1px solid #39465c}
+.dock-check{display:flex;align-items:center;justify-content:space-between}
+.dock-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid #ffffff1c;padding-top:9px}
+.dock-actions button,.dock-actions select{min-width:0;min-height:31px;padding:5px;font-size:10px;border-radius:7px}
+#stage{padding-top:20px}
+@media(max-width:760px){
+ #bar{height:54px;min-height:54px;padding:6px 7px;gap:2px}
+ #bar button{width:35px;min-width:35px;height:37px;min-height:37px}
+ #bar button svg{width:20px;height:20px}
+ .toolbar-book-title{max-width:92px;font-size:11px}
+ #toolDock{left:8px;top:68px;width:160px;max-height:calc(100vh - 155px);overflow:auto}
+ #bar #status{display:none}
+}
 </style>
 </head>
 <body>
@@ -157,20 +188,37 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 </header>
 <main id="grid"></main>
 <header id="bar" hidden>
-<button id="back" data-t="back"></button>
-<button data-tool="pen" class="on" data-t="pen"></button>
-<button data-tool="hi" data-t="hi"></button>
-<button data-tool="erase" data-t="erase"></button><select id="eraserMode"><option value="stroke">Stroke eraser</option><option value="standard">Standard eraser</option></select>
-<button data-tool="line" data-t="line"></button><button data-tool="rect">▭</button><button data-tool="oval">◯</button><button data-tool="text" data-t="text"></button><button data-tool="sticky" data-t="sticky"></button><button data-tool="lasso" data-t="lasso"></button><button id="cut" data-t="cut"></button><select id="style"><option value="ball" data-t="ball"></option><option value="fountain" data-t="fountain"></option><option value="pencil" data-t="pencil"></option><option value="brush">Brush pen</option></select><label class="pen-setting">Opacity <input id="opacity" type="range" min="10" max="100" value="100"></label><label class="pen-setting">Smooth <input id="smooth" type="range" min="0" max="10" value="3"></label><label class="pen-setting">Pressure <input id="pressure" type="checkbox" checked></label><button id="pic" data-t="pic"></button><input id="picf" type="file" accept="image/*" hidden><button data-tool="hand" data-t="hand"></button>
-<input id="color" type="color" value="#14213d">
-<input id="size" type="range" min="1" max="14" value="3">
-<button id="undo">↶</button><button id="redo">↷</button>
-<button id="out">−</button><button id="in">+</button>
-<button id="prev">‹</button><span id="num"></span><button id="next">›</button>
-<button id="add" data-t="add"></button><button id="dup" data-t="dup"></button><button id="del" data-t="del"></button>
-<select id="paper"><option value="blank" data-t="blank"></option><option value="ruled" data-t="ruled"></option><option value="grid" data-t="gridp"></option><option value="dots" data-t="dots"></option><option value="cornell">Cornell</option></select>
-<button id="pages" data-t="pages"></button><button id="up" data-t="up"></button><button id="down" data-t="down"></button><button id="mv" data-t="mv"></button><button id="cov" data-t="cov"></button><input id="covf" type="file" accept="image/*" hidden><button id="ren" data-t="ren"></button><button id="rm" data-t="rm"></button><button id="pdf" data-t="pdf"></button>
+<button id="back" data-icon="home" data-t="back"></button>
+<span id="bookTitle" class="toolbar-book-title">Digital Notes</span>
+<button id="pages" data-icon="pages" data-t="pages"></button>
+<button id="toolSearch" data-icon="search" title="Search in notebook"></button>
+<button data-tool="pen" class="on" data-icon="pen" data-t="pen"></button>
+<button data-tool="hi" data-icon="highlighter" data-t="hi"></button>
+<button data-tool="erase" data-icon="eraser" data-t="erase"></button>
+<button data-tool="lasso" data-icon="lasso" data-t="lasso"></button>
+<button data-tool="text" data-icon="text" data-t="text"></button>
+<button id="pic" data-icon="image" data-t="pic"></button><input id="picf" type="file" accept="image/*" hidden>
+<button data-tool="line" data-icon="line" data-t="line"></button><button data-tool="rect" data-icon="rectangle" title="Rectangle"></button><button data-tool="oval" data-icon="circle" title="Ellipse"></button>
+<button data-tool="sticky" data-icon="sticky" data-t="sticky"></button>
+<button data-tool="hand" data-icon="hand" data-t="hand"></button>
+<button id="undo" data-icon="undo" title="Undo"></button><button id="redo" data-icon="redo" title="Redo"></button>
+<button id="out" data-icon="minus" title="Zoom out"></button><button id="in" data-icon="plus" title="Zoom in"></button>
+<button id="prev" data-icon="chevron-left" title="Previous page"></button><span id="num"></span><button id="next" data-icon="chevron-right" title="Next page"></button>
+<button id="add" data-icon="add-page" data-t="add"></button>
+<button id="pdf" data-icon="export" data-t="pdf"></button>
+<button id="moreTools" data-icon="more" title="More tools"></button>
 <span id="status"></span>
+<div id="toolDock" hidden>
+<div class="dock-grip">•••</div>
+<label class="dock-field">Pen <select id="style"><option value="ball" data-t="ball"></option><option value="fountain" data-t="fountain"></option><option value="pencil" data-t="pencil"></option><option value="brush">Brush pen</option></select></label>
+<label class="dock-field">Eraser <select id="eraserMode"><option value="stroke">Stroke eraser</option><option value="standard">Standard eraser</option></select></label>
+<label class="dock-field">Color <input id="color" type="color" value="#14213d"></label>
+<label class="dock-field">Size <input id="size" type="range" min="1" max="14" value="3"></label>
+<label class="dock-field">Opacity <input id="opacity" type="range" min="10" max="100" value="100"></label>
+<label class="dock-field">Smooth <input id="smooth" type="range" min="0" max="10" value="3"></label>
+<label class="dock-field dock-check">Pressure <input id="pressure" type="checkbox" checked></label>
+<div class="dock-actions"><button id="cut" data-t="cut">Delete selection</button><button id="dup" data-t="dup">Duplicate page</button><button id="del" data-t="del">Delete page</button><select id="paper"><option value="blank" data-t="blank"></option><option value="ruled" data-t="ruled"></option><option value="grid" data-t="gridp"></option><option value="dots" data-t="dots"></option><option value="cornell">Cornell</option></select><button id="up" data-t="up"></button><button id="down" data-t="down"></button><button id="mv" data-t="mv"></button><button id="cov" data-t="cov"></button><input id="covf" type="file" accept="image/*" hidden><button id="ren" data-t="ren"></button><button id="rm" data-t="rm"></button></div>
+</div>
 </header>
 <div id="thumbs" hidden></div><div id="stage" hidden><canvas id="cv"></canvas></div>
 <div id="modal" class="modal" hidden><section class="modal-card" role="dialog" aria-modal="true">
@@ -182,6 +230,34 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),W=800,H=1131;
+
+const iconPaths={
+home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+pages:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+pen:'<path d="m4 16 11-11a2.1 2.1 0 0 1 3 3L7 19l-4 1z"/><path d="m13.5 6.5 4 4"/>',
+highlighter:'<path d="m4 15 9-9 6 6-9 9H4z"/><path d="m12 7 5 5M4 20h16"/>',
+eraser:'<path d="m7 4 13 13-5 5H8L3 17a2 2 0 0 1 0-3z"/><path d="m10 7 8 8"/>',
+lasso:'<path d="M4 5c4-3 13-2 16 2s0 9-5 12-12 1-12-4c0-3 3-5 6-5 4 0 6 3 4 5"/>',
+text:'<path d="M4 5h16M12 5v15M8 20h8"/>',
+image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/>',
+line:'<path d="M4 19 20 5"/>',
+rectangle:'<rect x="4" y="5" width="16" height="14" rx="1"/>',
+circle:'<circle cx="12" cy="12" r="8"/>',
+sticky:'<path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6M8 8h8M8 12h5"/>',
+hand:'<path d="M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7h-1c-2 0-3-1-4-2l-4-5a1.7 1.7 0 0 1 2.5-2.2z"/>',
+undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/>',
+redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h2"/>',
+minus:'<path d="M5 12h14"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+'chevron-left':'<path d="m15 18-6-6 6-6"/>',
+'chevron-right':'<path d="m9 18 6-6-6-6"/>',
+'add-page':'<rect x="4" y="3" width="13" height="18" rx="2"/><path d="M20 14v7M16.5 17.5h7"/>',
+export:'<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 14v6h14v-6"/>',
+more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
+};
+function decorateToolbar(){document.querySelectorAll('#bar button[data-icon]').forEach(b=>{const key=b.dataset.icon,label=b.textContent.trim()||b.title||key;b.title=b.title||label;b.setAttribute('aria-label',b.title);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(iconPaths[key]||'')+'</svg>'});}
+
 const T={en:{new:'New notebook',imp:'Import PDF',search:'Search',back:'Library',pen:'Pen',hi:'Highlight',erase:'Eraser',hand:'Scroll',add:'New page',dup:'Copy page',del:'Delete page',blank:'Blank',ruled:'Ruled',gridp:'Grid',dots:'Dotted',ren:'Rename',rm:'Delete notebook',pdf:'Export PDF',name:'Notebook name',sure:'Delete permanently?',empty:'No notebooks yet. Create one or import a PDF.',saved:'Saved',fail:'Could not save or open',other:'العربية',line:'Line',text:'Text',sticky:'Sticky note',lasso:'Lasso',cut:'Delete selection',ball:'Ballpoint',fountain:'Fountain',pencil:'Pencil',pic:'Image',pages:'Pages',up:'Move page back',down:'Move page forward',mv:'Folder',cov:'Cover',all:'All folders',bak:'Backup',res:'Restore'},
 ar:{new:'دفتر جديد',imp:'استيراد PDF',search:'بحث',back:'المكتبة',pen:'قلم',hi:'تظليل',erase:'ممحاة',hand:'تمرير',add:'صفحة جديدة',dup:'نسخ الصفحة',del:'حذف الصفحة',blank:'فارغة',ruled:'مسطرة',gridp:'مربعات',dots:'منقطة',ren:'إعادة تسمية',rm:'حذف الدفتر',pdf:'تصدير PDF',name:'اسم الدفتر',sure:'حذف نهائي؟',empty:'لا توجد دفاتر بعد. أنشئ دفترًا أو استورد PDF.',saved:'تم الحفظ',fail:'تعذر الحفظ أو الفتح',other:'English',line:'خط',text:'نص',sticky:'ملاحظة لاصقة',lasso:'تحديد',cut:'حذف المحدد',ball:'جاف',fountain:'حبر',pencil:'رصاص',pic:'صورة',pages:'الصفحات',up:'قدّم الصفحة',down:'أخّر الصفحة',mv:'مجلد',cov:'غلاف',all:'كل المجلدات',bak:'نسخة احتياطية',res:'استرجاع'}};
 let lang='en',view='documents';try{lang=localStorage.lang||'en'}catch{}
@@ -197,7 +273,7 @@ async function flush(){clearTimeout(timer);if(!nb)return;nb.at=Date.now();
 
 function labels(){document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
- $('search').placeholder=t('search');$('lang').textContent=t('other')}
+ decorateToolbar();$('search').placeholder=t('search');$('lang').textContent=t('other')}
 function folders(){const f=$('folder'),v=f.value;f.textContent='';f.add(new Option(t('all'),''));
  [...new Set(books.map(b=>b.folder).filter(Boolean))].forEach(n=>f.add(new Option(n,n)));f.value=v;if(f.selectedIndex<0)f.value=''}
 const found=(b,q)=>b.pages.findIndex(p=>[p.text||'',...p.strokes.map(s=>s.t||'')].join(' ').toLowerCase().includes(q));
@@ -212,7 +288,7 @@ function library(){folders();const q=$('search').value.toLowerCase(),g=$('grid')
  else{act(b.favorite?'★':'☆',async()=>{b.favorite=!b.favorite;await req(store('readwrite').put(b));library()});act('⋯',()=>{const choice=prompt('Type rename, move, or trash');if(choice==='rename'){const n=prompt('Notebook name',b.name);if(n)b.name=n}else if(choice==='move'){const n=prompt('Folder name',b.folder||'');if(n!==null)b.folder=n.trim()}else if(choice==='trash')b.deletedAt=Date.now();req(store('readwrite').put(b)).then(library)})}
  wrap.append(actions);g.append(wrap)}}
 function show(ed){document.body.classList.toggle('is-editor',ed);$('lib').hidden=$('grid').hidden=ed;$('bar').hidden=$('stage').hidden=!ed;$('thumbs').hidden=true}
-function open(b){nb=b;pi=0;hist.clear();show(true);save();render()}
+function open(b){nb=b;pi=0;hist.clear();$('bookTitle').textContent=b.name;show(true);$('toolDock').hidden=true;save();render()}
 function create(name,pages){const colors=['#1f3a68','#4b5fa8','#6b4fa0','#2d6a80'];const b={id:crypto.randomUUID(),name,color:window.modalColor||colors[books.length%4],pages,at:Date.now(),favorite:false,deletedAt:null};books.push(b);open(b)}
 const blank=()=>({paper:'ruled',h:H,strokes:[]});
 const page=()=>nb.pages[pi];
@@ -310,7 +386,9 @@ const shift=d=>{const j=pi+d,a=nb.pages;if(j<0||j>=a.length)return;[a[pi],a[j]]=
 $('up').onclick=()=>shift(-1);$('down').onclick=()=>shift(1);
 $('mv').onclick=()=>{const n=prompt(t('mv'),nb.folder||'');if(n!==null){nb.folder=n.trim();save()}};
 $('folder').onchange=library;
-document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;sel=[];if(nb)overlay();document.querySelectorAll('[data-tool]').forEach(o=>o.classList.toggle('on',o==b));size()});
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;sel=[];if(nb)overlay();document.querySelectorAll('[data-tool]').forEach(o=>o.classList.toggle('on',o==b));$('toolDock').hidden=!['pen','hi','erase'].includes(tool);size()});
+$('moreTools').onclick=()=>$('toolDock').hidden=!$('toolDock').hidden;
+$('toolSearch').onclick=()=>{const q=prompt(lang==='ar'?'ابحث داخل الدفتر':'Search this notebook');if(!q)return;const i=found(nb,q.toLowerCase());if(i>=0)go(i);else alert(lang==='ar'?'لا توجد نتائج':'No results found')};
 const go=i=>{cur=null;sel=[];pi=Math.max(0,Math.min(nb.pages.length-1,i));render().then(thumbs)};
 const insert=p=>{nb.pages.splice(pi+1,0,p);go(pi+1);save()};
 $('prev').onclick=()=>go(pi-1);$('next').onclick=()=>go(pi+1);
