@@ -143,7 +143,7 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 }
 
 .modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:18px;background:#020713bb;backdrop-filter:blur(12px)}.modal-card{width:min(100%,520px);padding:25px;border:1px solid #334b70;border-radius:22px;background:linear-gradient(145deg,#17263e,#0e192b);box-shadow:0 30px 90px #0009}.modal-head{display:flex;align-items:start;justify-content:space-between;margin-bottom:24px}.modal-head small{color:#83a8e6;font-size:10px;letter-spacing:1.5px;font-weight:800}.modal-head h2{margin:5px 0 0;font-size:25px}.field-label{display:block;color:#aebed5;font-size:12px;font-weight:700;margin:15px 0 7px}#bookName{width:100%;background:#091425;padding:13px}.modal-grid{display:grid;grid-template-columns:110px 1fr;gap:14px}.modal-grid input,.modal-grid select{width:100%;height:46px}.cover-preview{height:145px;margin:22px 0;border-radius:12px 18px 18px 12px;border-left:7px solid #ffffff55;background:#315b9b;display:flex;flex-direction:column;justify-content:space-between;padding:16px;box-shadow:0 12px 25px #0005}.cover-preview span{font-size:10px;letter-spacing:1.4px;color:#ffffffa8}.cover-preview b{font-size:20px}.primary-action{width:100%;background:linear-gradient(135deg,#3978db,#786ef0);border:0;color:white;padding:13px}.pen-setting{display:flex;align-items:center;gap:5px;color:#d9e5f7;font-size:11px;white-space:nowrap}.pen-setting input{width:65px}@media(max-width:760px){.pen-setting{display:none}.modal-card{padding:20px}}
-.page-thumb{min-width:118px;max-width:150px;padding:7px;border:1px solid #293d5d;border-radius:12px;background:#101d30;cursor:grab}.page-thumb.selected{border-color:#78a9ff;box-shadow:0 0 0 1px #78a9ff55}.page-thumb.drag-over{border-color:#9b8cff;background:#1b2e4c}.page-preview{display:block;width:100%;height:auto;aspect-ratio:800/1131;object-fit:contain;background:white;border-radius:5px}.page-thumb-foot{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:7px;font-size:11px}.page-thumb-foot div{display:flex;gap:3px}.page-thumb-foot button{padding:3px 7px;font-size:12px;border-radius:6px}.page-thumb-foot span{color:#b7c8e0}#thumbs{display:flex;gap:10px;overflow:auto;padding:12px 4px;align-items:start;max-width:100%}#pressure{accent-color:#7faeff}
+.page-thumb{min-width:118px;max-width:150px;padding:7px;border:1px solid #293d5d;border-radius:12px;background:#101d30;cursor:grab}.page-thumb.selected{border-color:#78a9ff;box-shadow:0 0 0 1px #78a9ff55}.page-thumb.drag-over{border-color:#9b8cff;background:#1b2e4c}.page-preview{display:block;width:100%;height:auto;aspect-ratio:800/1131;object-fit:contain;background:white;border-radius:5px}.page-thumb-foot{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:7px;font-size:11px}.page-thumb-foot div{display:flex;gap:3px}.page-thumb-foot button{padding:3px 7px;font-size:12px;border-radius:6px}.page-thumb-foot span{color:#b7c8e0}#thumbs{display:flex;gap:10px;overflow:auto;padding:12px 4px;align-items:start;max-width:100%}#thumbs[hidden]{display:none!important}#pressure{accent-color:#7faeff}
 </style>
 </head>
 <body>
@@ -259,9 +259,9 @@ function erase([x,y]){const p=page(),rad=+$('size').value*3+8,strokeMode=$('eras
  const next=[];for(const s of p.strokes){const hit=a=>Math.hypot(x-a[0],y-a[1])<rad;
   if(s.k||s.hi){if((strokeMode?hull(s):s.p).some(hit)){changed=true;continue}next.push(s);continue}
   if(strokeMode){if(s.p.some(hit)){changed=true;continue}next.push(s);continue}
+  if(!s.p.some(hit)){next.push(s);continue}
   let segment=[];const flush=()=>{if(segment.length>1)next.push({...s,p:segment});segment=[]};
   for(const pt of s.p){if(hit(pt)){flush();changed=true}else segment.push(pt)}flush();
-  if(!s.p.some(hit))next.push(s);
  }
  if(changed){if(!cur.done){remember();cur.done=true}p.strokes=next;render();save()}}
 const put=s=>{remember();page().strokes=[...page().strokes,s];redraw();save()};
@@ -347,8 +347,14 @@ $('pdf').onclick=async()=>{try{let doc;const c=document.createElement('canvas');
   if(doc)doc.addPage(s,o);else doc=new jspdf.jsPDF({unit:'px',format:s,orientation:o,hotfixes:['px_scaling']});
   doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,...s)}
  doc.save(nb.name+'.pdf')}catch{alert(t('fail'))}};
-addEventListener('keydown',e=>{if(!nb||!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();
- if(k=='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}if(k=='y'){e.preventDefault();$('redo').click()}});
+addEventListener('keydown',e=>{if(!nb)return;const k=e.key.toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&k=='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
+ if((e.ctrlKey||e.metaKey)&&k=='y'){e.preventDefault();$('redo').click()}
+ if((e.ctrlKey||e.metaKey)&&k=='m'){e.preventDefault();$('add').click()}
+ if((e.ctrlKey||e.metaKey)&&k=='d'){e.preventDefault();$('dup').click()}
+ if((e.key==='Delete'||e.key==='Backspace')&&sel.length&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){$('cut').click()}
+ if(e.key==='Escape'){sel=[];if(nb)overlay()}
+});
 addEventListener('resize',()=>nb&&size());
 document.addEventListener('visibilitychange',()=>document.hidden&&flush());
 
