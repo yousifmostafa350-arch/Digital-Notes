@@ -175,6 +175,44 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
  #toolDock{left:8px;top:68px;width:160px;max-height:calc(100vh - 155px);overflow:auto}
  #bar #status{display:none}
 }
+
+/* Reference-matched Goodnotes-like editor chrome */
+#bar{height:54px;min-height:54px;padding:5px 12px;gap:7px;background:#1457c8;border:0;border-radius:0;box-shadow:0 3px 12px #06142b35;overflow-x:auto;overflow-y:visible;scrollbar-width:none}
+#bar::-webkit-scrollbar{display:none}
+#bar button{width:37px;min-width:37px;height:40px;min-height:40px;padding:0;border:0;border-radius:10px;background:transparent;color:#f7faff;box-shadow:none}
+#bar button:hover{background:#ffffff20;transform:none}
+#bar button.on{background:#e8f1ff;color:#1555c5;border:0;box-shadow:none}
+#bar button svg{width:21px;height:21px;stroke-width:1.85}
+#bar #back{width:30px;min-width:30px}
+.toolbar-title-wrap{display:flex;align-items:center;gap:6px;min-width:145px;max-width:205px;margin-right:auto;color:#fff}
+.toolbar-book-title{font-size:13px;font-weight:650;max-width:175px;margin:0;overflow:hidden;text-overflow:ellipsis}
+.toolbar-caret{font-size:17px;color:#dbe8ff}
+.toolbar-separator{width:1px;height:25px;background:#ffffff3d;flex:none;margin:0 3px}
+#bar #num{font-size:11px;color:#e5edff;min-width:38px;text-align:center}
+#toolDock{position:fixed;z-index:24;left:50%;top:68px;transform:translateX(-50%);width:auto;max-width:calc(100vw - 24px);padding:9px 12px;background:rgba(16,20,29,.97);border:1px solid #ffffff24;border-radius:18px;box-shadow:0 12px 34px #0006;backdrop-filter:blur(16px);color:#f3f6ff;display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+#toolDock[hidden]{display:none!important}
+.dock-grip{display:none}
+.dock-field{display:flex;align-items:center;gap:7px;font-size:11px;color:#e1e8f4;white-space:nowrap}
+.dock-field select{width:116px;min-height:32px;padding:4px 8px;background:#252d3a;color:#fff;border:1px solid #465164;border-radius:9px;font-size:11px}
+.dock-field input[type=range]{width:76px;accent-color:#77aaff}
+.dock-field input[type=color]{width:30px;height:30px;padding:2px;background:#252d3a;border:1px solid #465164;border-radius:50%}
+.dock-check{display:flex;align-items:center;justify-content:space-between}
+.dock-actions{display:flex;align-items:center;gap:5px;border:0;border-left:1px solid #ffffff26;padding:0 0 0 9px}
+.dock-actions button,.dock-actions select{min-width:0;min-height:30px;padding:4px 8px;font-size:10px;border-radius:7px}
+#bar #status{font-size:10px;color:#e3edff}
+#stage{padding-top:24px}
+@media(max-width:760px){
+ #bar{height:51px;min-height:51px;padding:4px 7px;gap:3px}
+ #bar button{width:34px;min-width:34px;height:38px;min-height:38px}
+ .toolbar-title-wrap{min-width:112px;max-width:135px}
+ .toolbar-book-title{font-size:11px;max-width:112px}
+ #toolDock{top:59px;max-width:calc(100vw - 12px);gap:7px;padding:8px;justify-content:center}
+ .dock-field{font-size:10px;gap:4px}
+ .dock-field select{width:100px}
+ .dock-field input[type=range]{width:55px}
+ .dock-actions{flex-wrap:wrap}
+ #bar #status{display:none}
+}
 </style>
 </head>
 <body>
@@ -189,9 +227,11 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 <main id="grid"></main>
 <header id="bar" hidden>
 <button id="back" data-icon="home" data-t="back"></button>
-<span id="bookTitle" class="toolbar-book-title">Digital Notes</span>
+<div class="toolbar-title-wrap"><span id="bookTitle" class="toolbar-book-title">Untitled Notebook</span><span class="toolbar-caret">⌄</span></div>
 <button id="pages" data-icon="pages" data-t="pages"></button>
-<button id="toolSearch" data-icon="search" title="Search in notebook"></button>
+<button id="toolSearch" data-icon="search" title="Search"></button>
+<button id="shareBook" data-icon="share" title="Share notebook"></button>
+<span class="toolbar-separator"></span>
 <button data-tool="pen" class="on" data-icon="pen" data-t="pen"></button>
 <button data-tool="hi" data-icon="highlighter" data-t="hi"></button>
 <button data-tool="erase" data-icon="eraser" data-t="erase"></button>
@@ -201,6 +241,7 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 <button data-tool="line" data-icon="line" data-t="line"></button><button data-tool="rect" data-icon="rectangle" title="Rectangle"></button><button data-tool="oval" data-icon="circle" title="Ellipse"></button>
 <button data-tool="sticky" data-icon="sticky" data-t="sticky"></button>
 <button data-tool="hand" data-icon="hand" data-t="hand"></button>
+<span class="toolbar-separator"></span>
 <button id="undo" data-icon="undo" title="Undo"></button><button id="redo" data-icon="redo" title="Redo"></button>
 <button id="out" data-icon="minus" title="Zoom out"></button><button id="in" data-icon="plus" title="Zoom in"></button>
 <button id="prev" data-icon="chevron-left" title="Previous page"></button><span id="num"></span><button id="next" data-icon="chevron-right" title="Next page"></button>
@@ -232,6 +273,7 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 const $=id=>document.getElementById(id),W=800,H=1131;
 
 const iconPaths={
+share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.5M8.2 13.2l7.5 4.5"/>',
 home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
 pages:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',
 search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
@@ -388,6 +430,7 @@ $('mv').onclick=()=>{const n=prompt(t('mv'),nb.folder||'');if(n!==null){nb.folde
 $('folder').onchange=library;
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;sel=[];if(nb)overlay();document.querySelectorAll('[data-tool]').forEach(o=>o.classList.toggle('on',o==b));$('toolDock').hidden=!['pen','hi','erase'].includes(tool);size()});
 $('moreTools').onclick=()=>$('toolDock').hidden=!$('toolDock').hidden;
+$('shareBook').onclick=()=>alert(lang==='ar'?'مشاركة الدفتر السحابية ستتوفر بعد ربط خدمة المزامنة.':'Cloud sharing will be available after cloud sync is connected.');
 $('toolSearch').onclick=()=>{const q=prompt(lang==='ar'?'ابحث داخل الدفتر':'Search this notebook');if(!q)return;const i=found(nb,q.toLowerCase());if(i>=0)go(i);else alert(lang==='ar'?'لا توجد نتائج':'No results found')};
 const go=i=>{cur=null;sel=[];pi=Math.max(0,Math.min(nb.pages.length-1,i));render().then(thumbs)};
 const insert=p=>{nb.pages.splice(pi+1,0,p);go(pi+1);save()};
