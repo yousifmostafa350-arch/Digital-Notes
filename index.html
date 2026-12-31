@@ -254,6 +254,16 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
  .dock-heading{position:sticky;top:0;background:#0c111b;padding:2px 0}
  #toolDock{align-items:center}
 }
+/* Deep editor pass: precision controls and touch-safe workspace */
+#bar{gap:5px;padding-inline:14px;min-height:58px;height:58px}
+#bar .toolbar-separator{margin-inline:5px;background:#ffffff55}
+#bar button{transition:background .14s ease,transform .14s ease}
+#bar button:active{transform:scale(.94)}
+#stage{overscroll-behavior:contain}
+#cv{touch-action:none;user-select:none;-webkit-user-select:none}
+#thumbs{scroll-snap-type:x proximity}.page-thumb{scroll-snap-align:start}
+#status{min-width:64px;text-align:center}
+@media(max-width:760px){#bar{height:55px;min-height:55px;padding-inline:6px;gap:2px}#bar button{width:34px;min-width:34px}#bar .toolbar-title-wrap{min-width:105px;max-width:120px}#bar #num{min-width:32px}}
 </style>
 </head>
 <body>
@@ -527,17 +537,21 @@ $('search').oninput=library;
 $('lang').onclick=()=>{lang=lang=='en'?'ar':'en';try{localStorage.lang=lang}catch{}labels();library()};
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){alert('Please choose a PDF file.');return}
+ if(f.size>80*1024*1024&&!confirm('This PDF is larger than 80 MB and may take a while. Continue?'))return;
+ try{if(!window.pdfjsLib)throw Error('PDF engine unavailable');$('status').textContent='Opening PDF…';pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise,pages=[];
-  for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n),vp=pg.getViewport({scale:W*2/pg.getViewport({scale:1}).width}),c=document.createElement('canvas');
-   c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-   const text=(await pg.getTextContent()).items.map(i=>i.str).join(' ');pages.push({text,paper:'blank',h:c.height/2,strokes:[],bg:c.toDataURL('image/jpeg',.85)})}
-  create(f.name.replace(/\.pdf$/i,''),pages)}catch{alert(t('fail'))}};
-$('pdf').onclick=async()=>{try{let doc;const c=document.createElement('canvas');
- for(const p of nb.pages){await compose(c,p);const s=[W,p.h],o=W>p.h?'l':'p';
+  for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n),base=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2,W*2/base.width)}),c=document.createElement('canvas');
+   c.width=Math.round(vp.width);c.height=Math.round(vp.height);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+   const text=(await pg.getTextContent()).items.map(i=>i.str).join(' ');pages.push({text,paper:'blank',h:c.height/2,strokes:[],bg:c.toDataURL('image/jpeg',.85)});$('status').textContent='Importing '+n+' / '+doc.numPages}
+  if(!pages.length)throw Error('Empty PDF');const name=f.name.replace(/\.pdf$/i,'').replace(/[\\/:*?"<>|]/g,'-').slice(0,70)||'Imported PDF';create(name,pages);$('status').textContent='PDF imported'
+ }catch(err){console.error(err);alert(t('fail'));$('status').textContent='Import failed'}};
+$('pdf').onclick=async()=>{try{if(!window.jspdf)throw Error('PDF export engine unavailable');let doc;const c=document.createElement('canvas');$('status').textContent='Preparing PDF…';
+ for(let i=0;i<nb.pages.length;i++){const p=nb.pages[i];await compose(c,p);const s=[W,p.h],o=W>p.h?'l':'p';
   if(doc)doc.addPage(s,o);else doc=new jspdf.jsPDF({unit:'px',format:s,orientation:o,hotfixes:['px_scaling']});
-  doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,...s)}
- doc.save(nb.name+'.pdf')}catch{alert(t('fail'))}};
+  doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,...s);$('status').textContent='Exporting '+(i+1)+' / '+nb.pages.length}
+ const safe=(nb.name||'Digital Notes').replace(/[\\/:*?"<>|]/g,'-').slice(0,70);doc.save(safe+'.pdf');$('status').textContent='PDF exported'
+ }catch(err){console.error(err);alert(t('fail'));$('status').textContent='Export failed'}};
 addEventListener('keydown',e=>{if(!nb)return;const k=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&k=='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
  if((e.ctrlKey||e.metaKey)&&k=='y'){e.preventDefault();$('redo').click()}
