@@ -480,6 +480,7 @@ let recorder=null,recordChunks=[];
 $('audioNote').onclick=async()=>{
  if(!nb)return;
  if(recorder&&recorder.state==='recording'){recorder.stop();$('audioNote').textContent='🎙';return}
+ const saved=page().audioNotes||[];if(saved.length){const choice=prompt((lang==='ar'?'تسجيلات الصفحة: ':'Saved page recordings: ')+saved.map((a,i)=>(i+1)+'. '+a.name).join('\\n')+'\\n'+(lang==='ar'?'اكتب رقمًا للتشغيل أو R لتسجيل جديد':'Enter a number to play, or R to record'));if(choice&&choice.toLowerCase()!=='r'){const a=saved[Number(choice)-1];if(a){const player=new Audio(a.src);player.play().catch(()=>alert(lang==='ar'?'تعذر تشغيل التسجيل.':'Could not play recording.'));return}}else if(!choice)return}
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert(lang==='ar'?'تسجيل الصوت غير مدعوم في هذا المتصفح.':'Audio recording is not supported in this browser.');return}
  try{
   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
