@@ -234,6 +234,26 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
  .dock-field select{width:92px}
  .dock-actions{max-width:100%}
 }
+
+/* Tool-specific settings panel */
+.dock-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;color:#fff;font-size:12px;font-weight:700;letter-spacing:.2px}
+.dock-heading button{width:25px!important;min-width:25px!important;height:25px!important;min-height:25px!important;border-radius:50%!important;background:#ffffff16!important;color:#fff!important;font-size:18px!important;line-height:1}
+#toolDock[data-tool="pen"] [data-setting="eraser"],#toolDock[data-tool="hi"] [data-setting="pen"],#toolDock[data-tool="erase"] [data-setting="pen"],#toolDock[data-tool="erase"] .dock-presets,#toolDock[data-tool="erase"] .dock-widths{display:none!important}
+#toolDock[data-tool="erase"] [data-setting="opacity"]{display:none!important}
+#toolDock[data-tool="hi"] [data-setting="eraser"]{display:none!important}
+#toolDock[data-tool="hi"] [data-setting="pen"]{display:none!important}
+#toolDock[data-tool="hi"] .dock-presets{display:flex}
+#toolDock[data-tool="hi"] .dock-widths{display:flex}
+#toolDock[data-tool="pen"] [data-setting="opacity"]{display:flex}
+#toolDock[data-tool="pen"] .dock-presets,#toolDock[data-tool="pen"] .dock-widths{display:flex}
+#toolDock[data-tool="erase"] .dock-actions{display:none}
+#toolDock[data-tool="pen"] .dock-actions,#toolDock[data-tool="hi"] .dock-actions{display:none}
+#toolDock[data-tool="erase"] .dock-field{display:flex}
+#toolDock[data-tool="erase"] .dock-field select{width:150px}
+@media(max-width:760px){
+ .dock-heading{position:sticky;top:0;background:#0c111b;padding:2px 0}
+ #toolDock{align-items:center}
+}
 </style>
 </head>
 <body>
@@ -271,6 +291,7 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 <button id="moreTools" data-icon="more" title="More tools"></button>
 <span id="status"></span>
 <div id="toolDock" hidden>
+<div class="dock-heading"><span id="dockToolName">Pen settings</span><button type="button" id="closeDock" aria-label="Close settings">×</button></div>
 <div class="dock-grip">•••</div>
 <div class="dock-presets" aria-label="Quick pen colors">
 <button type="button" class="ink-swatch active" data-ink="#20242d" style="--sw:#20242d" title="Black"></button>
@@ -286,13 +307,13 @@ body.is-editor #sidebar,body.is-editor #lib,body.is-editor #grid{display:none}
 <button type="button" class="width-preset" data-width="5"><i style="--dot:8px"></i></button>
 <button type="button" class="width-preset" data-width="8"><i style="--dot:11px"></i></button>
 </div>
-<label class="dock-field">Pen <select id="style"><option value="ball" data-t="ball"></option><option value="fountain" data-t="fountain"></option><option value="pencil" data-t="pencil"></option><option value="brush">Brush pen</option></select></label>
-<label class="dock-field">Eraser <select id="eraserMode"><option value="stroke">Stroke eraser</option><option value="standard">Standard eraser</option></select></label>
+<label class="dock-field" data-setting="pen">Pen <select id="style"><option value="ball" data-t="ball"></option><option value="fountain" data-t="fountain"></option><option value="pencil" data-t="pencil"></option><option value="brush">Brush pen</option></select></label>
+<label class="dock-field" data-setting="eraser">Eraser <select id="eraserMode"><option value="stroke">Stroke eraser</option><option value="standard">Standard eraser</option></select></label>
 <label class="dock-field">Color <input id="color" type="color" value="#14213d"></label>
 <label class="dock-field">Size <input id="size" type="range" min="1" max="14" value="3"></label>
-<label class="dock-field">Opacity <input id="opacity" type="range" min="10" max="100" value="100"></label>
-<label class="dock-field">Smooth <input id="smooth" type="range" min="0" max="10" value="3"></label>
-<label class="dock-field dock-check">Pressure <input id="pressure" type="checkbox" checked></label>
+<label class="dock-field" data-setting="opacity">Opacity <input id="opacity" type="range" min="10" max="100" value="100"></label>
+<label class="dock-field" data-setting="pen">Smooth <input id="smooth" type="range" min="0" max="10" value="3"></label>
+<label class="dock-field dock-check" data-setting="pen">Pressure <input id="pressure" type="checkbox" checked></label>
 <div class="dock-actions"><button id="cut" data-t="cut">Delete selection</button><button id="dup" data-t="dup">Duplicate page</button><button id="del" data-t="del">Delete page</button><select id="paper"><option value="blank" data-t="blank"></option><option value="ruled" data-t="ruled"></option><option value="grid" data-t="gridp"></option><option value="dots" data-t="dots"></option><option value="cornell">Cornell</option></select><button id="up" data-t="up"></button><button id="down" data-t="down"></button><button id="mv" data-t="mv"></button><button id="cov" data-t="cov"></button><input id="covf" type="file" accept="image/*" hidden><button id="ren" data-t="ren"></button><button id="rm" data-t="rm"></button></div>
 </div>
 </header>
@@ -463,9 +484,17 @@ const shift=d=>{const j=pi+d,a=nb.pages;if(j<0||j>=a.length)return;[a[pi],a[j]]=
 $('up').onclick=()=>shift(-1);$('down').onclick=()=>shift(1);
 $('mv').onclick=()=>{const n=prompt(t('mv'),nb.folder||'');if(n!==null){nb.folder=n.trim();save()}};
 $('folder').onchange=library;
-document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;sel=[];if(nb)overlay();document.querySelectorAll('[data-tool]').forEach(o=>o.classList.toggle('on',o==b));$('toolDock').hidden=!['pen','hi','erase'].includes(tool);size()});
 
-$('moreTools').onclick=()=>$('toolDock').hidden=!$('toolDock').hidden;
+function updateToolDock(){
+ const dock=$('toolDock'),names={pen:lang==='ar'?'إعدادات القلم':'Pen settings',hi:lang==='ar'?'إعدادات التظليل':'Highlighter settings',erase:lang==='ar'?'إعدادات الممحاة':'Eraser settings'};
+ dock.dataset.tool=tool;$('dockToolName').textContent=names[tool]||'Tool settings';
+ dock.hidden=!['pen','hi','erase'].includes(tool);
+}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;sel=[];if(nb)overlay();document.querySelectorAll('[data-tool]').forEach(o=>o.classList.toggle('on',o==b));updateToolDock();size()});
+$('closeDock').onclick=()=>$('toolDock').hidden=true;
+
+
+$('moreTools').onclick=()=>{if($('toolDock').hidden){updateToolDock()}else $('toolDock').hidden=true};
 document.querySelectorAll('.ink-swatch').forEach(b=>b.onclick=()=>{$('color').value=b.dataset.ink;document.querySelectorAll('.ink-swatch').forEach(x=>x.classList.toggle('active',x===b))});
 document.querySelectorAll('.width-preset').forEach(b=>b.onclick=()=>{$('size').value=b.dataset.width;document.querySelectorAll('.width-preset').forEach(x=>x.classList.toggle('active',x===b))});
 $('color').addEventListener('input',()=>document.querySelectorAll('.ink-swatch').forEach(x=>x.classList.toggle('active',x.dataset.ink.toLowerCase()===$('color').value.toLowerCase())));
