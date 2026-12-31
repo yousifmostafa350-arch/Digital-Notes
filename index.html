@@ -208,7 +208,7 @@ function library(){folders();const q=$('search').value.toLowerCase(),g=$('grid')
  const actions=document.createElement('div');actions.className='book-actions';
  const act=(label,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=label;x.onclick=fn;actions.append(x)};
  if(view==='trash'){act('Restore',async()=>{b.deletedAt=null;await req(store('readwrite').put(b));library()});act('Delete forever',async()=>{if(confirm('Permanently delete this notebook?')){await req(store('readwrite').delete(b.id));books=books.filter(x=>x!==b);library()}})}
- else{act(b.favorite?'★':'☆',async()=>{b.favorite=!b.favorite;await req(store('readwrite').put(b));library()});act('⋯',()=>{const choice=prompt('Type rename, move, or trash');if(choice==='rename'){const n=prompt('Notebook name',b.name);if(n)b.name=n}else if(choice==='move'){const n=prompt('Folder name',b.folder||'');if(n!==null)b.folder=n.trim()}else if(choice==='trash')b.deletedAt=Date.now();req(store('nb','readwrite').put(b)).then(library)})}
+ else{act(b.favorite?'★':'☆',async()=>{b.favorite=!b.favorite;await req(store('readwrite').put(b));library()});act('⋯',()=>{const choice=prompt('Type rename, move, or trash');if(choice==='rename'){const n=prompt('Notebook name',b.name);if(n)b.name=n}else if(choice==='move'){const n=prompt('Folder name',b.folder||'');if(n!==null)b.folder=n.trim()}else if(choice==='trash')b.deletedAt=Date.now();req(store('readwrite').put(b)).then(library)})}
  wrap.append(actions);g.append(wrap)}}
 function show(ed){document.body.classList.toggle('is-editor',ed);$('lib').hidden=$('grid').hidden=ed;$('bar').hidden=$('stage').hidden=!ed;$('thumbs').hidden=true}
 function open(b){nb=b;pi=0;hist.clear();show(true);save();render()}
