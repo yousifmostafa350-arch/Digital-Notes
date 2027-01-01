@@ -146,6 +146,19 @@ The Android WebView used for browser QA was in a **paused/background rendering s
 
 ---
 
-## 6. Deployment verification
+## 6. Deployment verification (live production)
 
-After publishing `dist/` to `gh-pages`, the live URL <https://yousifmostafa350-arch.github.io/Digital-Notes/> should be checked for: app load with base `/Digital-Notes/`, `config.json` fetched (empty → “Not configured”), service worker registration/scope, hash-routed editor load and an offline reload. See the deployment section of the repository README.
+The production build was published to the `gh-pages` branch (deployment commit `1d7eaa3`, built from source `2012ae2`) and GitHub Pages was switched to serve `gh-pages` at `/`. Verified on <https://yousifmostafa350-arch.github.io/Digital-Notes/>:
+
+| Check | Result |
+| --- | --- |
+| Pages build | `status: built`, `source: { branch: "gh-pages", path: "/" }`, latest build commit `1d7eaa3` |
+| HTML | 200; served built shell referencing `assets/index-CtDvjzNE.js` and `assets/index-f-nomtU3.css` (hashed production bundle) |
+| `config.json` | 200; returns the empty unconfigured values (`supabaseUrl: ""`, `supabaseAnonKey: ""`, `aiEnabled: false`) — cloud/AI stay off |
+| Other assets | `sw.js` 200 (3,975 bytes), `manifest.json` 200, `icon.png` 200, `assets/pdf.worker.min-yatZIOMy.mjs` 200 |
+| Service worker | First load registered scope `https://yousifmostafa350-arch.github.io/Digital-Notes/` with an active worker; after reload `navigator.serviceWorker.controller` was true |
+| App boot (fresh origin) | Library rendered in English/Light, empty state “Start your first notebook…”, sidebar cloud card “Not configured — Cloud setup”, no console-blocking errors |
+| Live end-to-end smoke | Created notebook “Live Smoke” via the dialog → editor opened at `#/nb/22acb775-…/1`, canvas 1600×2262; drew a pen stroke → 1,738 sampled non-white pixels, save state `saved` |
+| Cleanup | Notebook moved to trash and deleted forever on the live origin → IndexedDB `notebooks` empty again, library back to empty state |
+
+An offline (airplane-mode) reload of the live site was not exercised because the QA browser exposes no network toggle; the service worker precache was verified in §2.
