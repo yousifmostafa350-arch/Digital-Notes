@@ -167,3 +167,5 @@ The production build was published to the `gh-pages` branch (deployment commit `
 | Cleanup | Notebook moved to trash and deleted forever on the live origin → IndexedDB `notebooks` empty again, library back to empty state |
 
 An offline (airplane-mode) reload of the live site was not exercised because the QA browser exposes no network toggle; the service worker precache was verified in §2.
+
+**Update 3.0.1** (deployment commit `45c63e3`, source `2dab3a5`, bundle `assets/index-BU6d5f1q.js`, Pages build `built`): after the eraser/lasso repaint fix (bug #8) the live site was re-checked in the browser on a fresh mobile-mode session: created “Eraser Live”, drew a pen stroke (5,637 dark canvas pixels), selected Eraser → Partial and dragged through the stroke → immediately after lifting the finger the canvas showed 2,400 px on the left piece, **0 px in the erased gap** and 1,917 px on the right piece; IndexedDB held two split pieces (`150–364`, `436–619`), save state `saved`, service worker controlling. The notebook was then deleted forever and the live library returned to its empty state.
