@@ -1,0 +1,17 @@
+{
+  "name": "Digital Notes",
+  "short_name": "Digital Notes",
+  "description": "Premium handwritten notes, PDF annotation, audio notes and study tools. Works offline in English and Arabic.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6fb",
+  "theme_color": "#2f55b8",
+  "lang": "en",
+  "dir": "auto",
+  "icons": [
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./c034074a3515fe70f836ce77372beccb.jpg", "sizes": "512x512", "type": "image/jpeg", "purpose": "any" }
+  ]
+}
