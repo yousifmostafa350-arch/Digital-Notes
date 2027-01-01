@@ -24,13 +24,13 @@ export function InlineEditor({ el, scale, placeholder, onChangeText, onCommit, o
     ta.focus({ preventScroll: true });
     const len = ta.value.length;
     try { ta.setSelectionRange(len, len); } catch { /* ignore */ }
-    // Bring the element into view without scrolling the whole page away.
-    const box = ta.parentElement?.parentElement as HTMLElement | null;
-    if (box) {
-      const stage = box.parentElement as HTMLElement | null;
-      if (stage && ta.offsetTop > stage.scrollTop + stage.clientHeight - 160) {
-        stage.scrollTo({ top: Math.max(0, ta.offsetTop - stage.clientHeight / 2), behavior: 'smooth' });
-      }
+    // Bring the element into view without scrolling the whole page away (works in the book view).
+    const stage = ta.closest('.ed-stage') as HTMLElement | null;
+    if (stage) {
+      const tr = ta.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      if (tr.bottom > sr.bottom - 150) stage.scrollBy({ top: tr.bottom - (sr.bottom - 150), behavior: 'smooth' });
+      else if (tr.top < sr.top + 20) stage.scrollBy({ top: tr.top - (sr.top + 20), behavior: 'smooth' });
     }
   }, [el.id]);
 

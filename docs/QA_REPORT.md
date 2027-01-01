@@ -6,6 +6,8 @@
 **Browser QA:** in-app Android WebView (Chromium) through the browser MCP tools; mobile viewport 360 × 621 CSS px and desktop viewport 1280 × 2208 CSS px.
 **Production URL (deployed from `gh-pages`):** <https://yousifmostafa350-arch.github.io/Digital-Notes/>
 
+> **Update 3.1.0 — Continuous PDF reader:** §1–§6 document the 3.0/3.0.1 release baseline. The 3.1.0 PDF reading/navigation upgrade (continuous vertical book view, swipe scrolling, auto page indicator, zoom, annotation on any visible page) is documented in **§7**; automated checks are now **8 test files / 79 tests** and the build is type-check clean.
+
 ---
 
 ## 1. Automated checks
@@ -122,6 +124,8 @@ All items below were exercised in the running production build at `http://127.0.
    - `abortGestures()` re-composes when it restores a cancelled gesture, and `destroy()` cancels any pending recompose frame.
    Re-verified on the production build (mobile viewport, preview server): partial erase of a pen stroke painted the gap live mid-drag and left canvas pixels only on the two surviving pieces after pointer-up (left 2,368 px, gap 0, right 2,013 px; IndexedDB held 2 strokes); stroke-mode erase removed the whole stroke from canvas and DB; lasso move showed the stroke at the new position during the drag (old region 0 px, new region 4,743 px) and persisted after pointer-up.
 
+9. **Desktop top bar overlapped after adding zoom controls (found during 3.1.0 QA).** The editor header used two `flex: 1 1 0` side groups; at 1280 px the right actions group needed 668 px but was given 534 px, so `justify-content: flex-end` pushed Undo/Redo and the zoom group leftwards on top of the compact `Page X of Y` indicator. Fixed by laying the header out as a CSS grid (`minmax(0, 1fr) auto auto`), keeping the action group at its natural width, and hiding the long “Presentation mode” / “More tools” labels at ≤1180 px / ≤1024 px. Verified at 1280 px: left group 14–414, page indicator 426–586, actions 598–1266, no overlap and no horizontal overflow.
+
 ---
 
 ## 4. Environment caveats (in-app WebView, not app defects)
@@ -169,3 +173,67 @@ The production build was published to the `gh-pages` branch (deployment commit `
 An offline (airplane-mode) reload of the live site was not exercised because the QA browser exposes no network toggle; the service worker precache was verified in §2.
 
 **Update 3.0.1** (deployment commit `45c63e3`, source `2dab3a5`, bundle `assets/index-BU6d5f1q.js`, Pages build `built`): after the eraser/lasso repaint fix (bug #8) the live site was re-checked in the browser on a fresh mobile-mode session: created “Eraser Live”, drew a pen stroke (5,637 dark canvas pixels), selected Eraser → Partial and dragged through the stroke → immediately after lifting the finger the canvas showed 2,400 px on the left piece, **0 px in the erased gap** and 1,917 px on the right piece; IndexedDB held two split pieces (`150–364`, `436–619`), save state `saved`, service worker controlling. The notebook was then deleted forever and the live library returned to its empty state.
+
+
+---
+
+## 7. Release 3.1.0 — Continuous PDF reader & navigation (QA evidence)
+
+**Scope:** replace the single-page/arrow PDF reading model with a continuous vertical book view: swipe/scroll between pages, compact auto-updating page indicator, zoom while reading, and annotation on any visible page — while keeping the Digital Notes visual identity, icon, tools, persistence and Arabic/English RTL/LTR support.
+
+### 7.1 Implementation summary
+| File | Role |
+| --- | --- |
+| `src/editor/continuousLayout.ts` (new) | Pure geometry: `computeBookLayout` (vertical stack with 34 px gaps, 14 px side padding, 30 px top / 170 px bottom padding; fit-width caps page width at native size and centres it; fit-page fits each page inside the viewport height), `visibleRange` (virtualisation window with overscan), `activePageAt` (page with the largest visible area), `anchorAt` (zoom anchoring), `clampBookZoom` (35 %–400 %). Every page keeps `height = width × h / w`, so original PDF proportions are preserved. |
+| `src/components/ContinuousStage.tsx` (new) | Scroll container with one `EditorEngine` per mounted page (mounted pages only, so large PDFs stay light), ready/loading overlay per slot, zoom anchoring around viewport centre or pinch/pointer point, two-finger pinch + pan with non-cancelable fallback, `Ctrl/⌘ + wheel` zoom, page-number pills above each page, floating mobile zoom pill. Engines run in `bookMode` (parent owns sizing/scroll). |
+| `src/editor/engine.ts` | Book-mode flag and guards (no per-engine zoom/scroll resets, no pointer capture for hand-tool touch so native vertical scrolling works), `onInteract`/`onRender` callbacks, module-level `pageHistory` keyed by page id so undo/redo survives virtualised unmount/remount, `setExternalGesture` / `interruptGesture` to cancel in-progress ink when a second finger starts a pinch. |
+| `src/components/Editor.tsx` | Removed previous/next arrow buttons; compact `Page X of Y` pill (opens Pages panel for quick jump / page management); routes page operations, exports, image insert, shortcuts and undo/redo to the active page engine; opens PDF notebooks with the Scroll & pan tool and plain notebooks with the pen tool. |
+| `src/components/InlineEditor.tsx`, `src/components/RulerOverlay.tsx` | Inline text/sticky editor now scrolls its own page into view inside `.ed-stage`; ruler extracted into its own overlay component used per visible page. |
+| `src/i18n/en.ts`, `src/i18n/ar.ts`, `src/styles.css` | New strings (`zoomControls`, `pageLoading`, `quickJump`, revised `handHint`), book layout styles, floating mobile zoom pill, two-line mobile dock hint, mobile job bar raised above the zoom pill, grid header. |
+
+### 7.2 Automated checks (3.1.0)
+| Check | Command | Result |
+| --- | --- | --- |
+| TypeScript strict type-check | `pnpm exec tsc --noEmit` | **Pass** — no errors |
+| Unit tests | `pnpm exec vitest run` | **Pass** — 8 files, **79 tests**, 0 failures |
+| Production build | `pnpm exec vite build` | **Pass** — SW generated, hashed assets, base `/Digital-Notes/` |
+
+New suite `tests/continuousLayout.test.ts` (11 tests): not-ready/empty handling, vertical stacking and gaps, native-width cap and centring while zooming, aspect ratio preserved for portrait/landscape/custom sizes across zoom 0.5–4, fit-page behaviour, zoom clamp (35 %–400 %), virtualisation window size (≤5–6 pages on a 1500-page document), active page tracking, 1500-page layout performance (<150 ms), zoom anchoring including points in gaps/padding.
+
+### 7.3 Browser QA — mobile (360 × 621 CSS px, production build)
+Imported `qa-physics.pdf` (3 pages, 800×1131) and exercised the book reader; all measurements are DOM / canvas pixel readback / IndexedDB (the QA WebView intermittently pauses screenshots, see §4).
+
+| Requirement | Evidence / result |
+| --- | --- |
+| Continuous vertical scrolling / no arrows | Page slots stacked vertically at 331×468 CSS px (native 800×1131 aspect preserved), flow 351×1962.85 px, gap 34 px, stage `touch-action: pan-x pan-y`. No `page-prev` / `page-next` buttons exist; the header contains only the compact indicator. PDF notebook opened with **Scroll & pan** active (`tool-hand`). |
+| Page indicator auto-updates on scroll | Programmatic scroll → indicator, hash and active canvas updated without any button clicks: y=13 “Page 1 of 3” `/1` canvas 0 → y=600 “Page 2 of 3” `/2` canvas 1 → y=1462 (bottom) “Page 3 of 3” `/3` canvas 2; scrolling back: y=1100 Page 3, y=800 Page 3, y=500 Page 2, y=150 Page 1, y=0 Page 1. Virtualised slots stayed ≤3 (e.g. slots 0*,1 initially; 1,2* at the bottom). |
+| Hand-tool touch drag scrolls, does not draw | Pointer touch drag on the hand canvas: `pointerdown.defaultPrevented === false`, canvas `touch-action: pan-x pan-y`, ink pixels unchanged (13,861 → 13,861). |
+| Zoom while reading (mobile pill, pinch, Ctrl+wheel) | Zoom pill `zoom-in-m` 100 % → 115 % (page 381 px, flow 400.65 px, scrollWidth 401 > client 351, still scrollable) → 132 % (page 438 px); viewport-centre logical point stayed anchored on page 2 (u≈0.435, v≈0.80); scrolling while zoomed panned both axes; zoom-out and reset returned to 100 % fit-width. Desktop zoom controls also present in DOM. Simulated two-finger pinch (TouchEvents): `touchstart` cancelled for multi-touch, spread 80 px → 160 px took zoom 100 % → 220 %, page 728 px wide, anchored at pinch midpoint. `Ctrl + wheel` deltaY 80 → 179 %. Two-finger vertical pan at constant zoom moved `scrollTop` 1079 → 1159 without changing zoom. |
+| Writing on any visible page | With the page 2 mid-scroll, selecting Pen and drawing on the visible page added 3,608 dark pixels, set indicator/hash to Page 2, saved `stroke:ballpoint:15` to IndexedDB (`save-state="saved"`). Drawing on another visible page marks that page current before inking. |
+| Highlighting on any visible page | Picked Highlighter, highlighted near the top of page 3 while page 2 was current: indicator moved to Page 3, 80,995 yellow-tinted pixels, IDB `stroke:highlighter:13` with `opacity 0.38`. Undo removed it (redo enabled), redo restored it. |
+| Per-page undo/redo across remounts | After jumping away and back via the Pages panel, page 3 remounted with 57,955 tinted highlighter pixels; history survives unmount via shared `pageHistory`. |
+| Persistence after full reload | Reloaded the page and re-opened the notebook: each page canvas rendered its own content — page 1 dark 5,257 / tinted 0; page 2 dark 6,875 / tinted 462; page 3 dark 8,907 / tinted 47,050; IDB `[[], [stroke:ballpoint:15], [stroke:highlighter:13]]`; save state `saved`. |
+| Quick page jump (compact indicator → Pages panel) | Tapping the indicator opened the Pages panel; selecting page 1 scrolled to top (13) with indicator Page 1 of 3; selecting page 3 jumped to Page 3 of 3 (slot 2 at 137 px), panel stayed open, page 3 rendered from IDB. |
+| Page management in book view | Add page after page 1 → Page 2 of 4, scrollTop 515; duplicate → Page 3 of 5; move up → Page 2 of 5; delete with confirm → Page 2 of 4; cleaned back to Page 2 of 3. Scroll height updated (1963 → 2465 → 2967 → 2465). |
+| Plain (non-PDF) notebook keeps pen default | Created “QA Plain Notebook”: opened with `tool-pen`, one 1600×2262 white page; touch drawing added 4,264 dark pixels; adding two pages via indicator jumped to Page 2 of 2 / Page 3 of 3 (scrollTop 458 / 960); scrolling to bottom marked Page 3, scrolling to middle marked Page 2; highlighter stroke recorded on page 2. |
+| Inline text & sticky on the visible page | Text tool tap on page 2 opened a focused `.inline-edit.is-text` inside slot 1; typed “Hello from continuous page 2” and committed → IDB text element at (240, 509). Sticky tool tap opened `.inline-edit.is-sticky` in slot 1; typed “Sticky on page 2” → IDB sticky at (365, 594). Scrolled to page 1 (indicator Page 1 of 3) and back to page 2 (indicator Page 2 of 3) without losing state. |
+| Arabic + RTL + dark theme | Settings → العربية → `<html lang="ar" dir="rtl">`, indicator “الصفحة 2 من 3”, aria “الصفحة 2 من 3 — الانتقال السريع للصفحة”, zoom pill aria “أدوات التكبير”, stage `data-theme="dark"` background `#0c1322`; RTL grid kept slots centred (left 216 px, width 800); canvas `touch-action: none`, stage `pan-x pan-y`. Restored English + Light afterwards. |
+| Mobile layout metrics | Top bar: left 8–88, indicator 93–205, actions 210–352 (all within 360, no overlap). Floating zoom pill 128×42 at (222, 501)–(350, 543); dock at y 555–613; dock hint wraps to two lines (322×42, no horizontal scroll); mobile job bar raised to `bottom: 132px + safe-b` so export progress clears the zoom pill. |
+
+### 7.4 Browser QA — desktop (1280 × 2208 CSS px, production build)
+| Requirement | Evidence / result |
+| --- | --- |
+| Native page width & centring | Stage 1213×2139 px, `scrollHeight` 5459; fit-width at 100 % shows 800×1131 pages (native width cap), centred in the stage (page x = 265 including 58 px rail, i.e. 207 inside the 1213 px stage); three pages mounted and ready. |
+| Mouse wheel / programmatic scrolling & indicator | y=0 Page 1 → y=200 Page 2 (slot 0 top −101, slot 1 current) → y=1700 Page 3 → bottom (3320) Page 3, only slots 1 & 2 mounted. Hash updated to `/2` and `/3`. |
+| Desktop zoom group | `zoom-in` / `zoom-out`, centre `zoom-reset` (fit width), `fit-width`, `fit-page` all operated the stage; `Ctrl + wheel` at pointer (deltaY −60) → 117 %, page width 935 px while staying anchored. Desktop zoom group visible (`display:flex`), mobile pill hidden (`display:none`). |
+| Mouse pan & Space+drag | Hand tool mouse drag upward 300 px scrolled the stage 0 → 300 px. With Pen selected, holding Space and dragging the same 300 px panned 0 → 300 px with no ink (dark pixels 10,417 → 10,417) and the Pen tool stayed active — so desktop users can pan without switching tools. |
+| Drawing with mouse while zoomed / scrolled | After returning to fit-width, scrolled to page 2 and drew with mouse pen: dark pixels 13,861 → 18,164, save state `saved`, IDB page 2 held two ballpoint strokes (15 and 11 points). |
+| Side panel reflow | Opening the Pages panel via the indicator shrank the stage from 1213 px to 893 px; pages stayed 800 px wide and re-centred/ready, indicator stayed “Page 2 of 3”; closing restored 1213 px. |
+| Header overlap fix | After switching the header to CSS grid: left group 14–414, page indicator 426–586, actions 598–1266 at 1280 px — no overlap, `document.documentElement.scrollWidth === innerWidth`; “Presentation mode” and “More tools” collapse to icons at ≤1180 / ≤1024 px. |
+
+### 7.5 Not verified / limits (3.1.0)
+| Item | Reason / status |
+| --- | --- |
+| Real multi-touch pinch and real finger swiping on hardware | Simulated with synthetic Pointer/Touch events in the WebView (pinch, two-finger pan, hand-touch, pen-touch); no physical touchscreen / stylus available. |
+| Large PDF import in the browser (hundreds of pages) | Layout/virtualisation/anchor performance is unit-tested at 1500 pages (<150 ms) and only near-viewport engines mount; a real 1500-page PDF file was not imported in the browser. PDF raster cache remains LRU-bounded at 6 pages. |
+| In-app WebView screenshots | Compositor intermittently paused after reloads, so visual checks relied on DOM geometry (`getBoundingClientRect`), computed styles, canvas pixel readback and IndexedDB; one desktop screenshot before the header fix exposed the overlap bug (#9), which was then verified fixed by geometry. |

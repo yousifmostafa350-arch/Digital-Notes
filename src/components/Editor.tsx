@@ -2,7 +2,7 @@ import {
   useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode,
 } from 'react';
 import {
-  AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Cloud, Diamond, Download,
+  AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronDown, Circle, Cloud, Diamond, Download,
   Eraser, Eye, FileText, FileUp, GraduationCap, Hand, Highlighter, Image as ImageIcon, Keyboard, Lasso, Layers, LayoutTemplate,
   Loader2, Maximize, Maximize2, Mic, Minus, MoreVertical, Paperclip, PenLine, Plus, Presentation, Redo2, Ruler, Search, Settings,
   Share2, Sparkles, Square, StickyNote, Triangle, Type, Undo2, X, Zap, ZoomIn, ZoomOut,
@@ -11,7 +11,7 @@ import { useStore, parseHash, flushActiveSave } from '../store';
 import { useT, useDismiss } from '../hooks';
 import { EditorEngine, type EngineStyle, type TextStyleOptions } from '../editor/engine';
 import { EditorDock } from './EditorDock';
-import { InlineEditor } from './InlineEditor';
+import { ContinuousStage, type StageCallbacks, type StageHandle } from './ContinuousStage';
 import { PresentationOverlay } from './PresentationOverlay';
 import { Modal } from './Modal';
 import { PaperSwatch } from './PaperPicker';
@@ -27,7 +27,7 @@ import {
 import { exportNotebookPdf, exportSinglePagePdf } from '../editor/pdf';
 import { saveBlobAsset } from '../editor/assets';
 import { clamp, deepClone, isEditableTarget, shrinkImageFile } from '../utils';
-import { PAGE_SIZE_IDS, PAPERS, PX_PER_CM, pageDimensions } from '../constants';
+import { PAGE_SIZE_IDS, PAPERS, pageDimensions } from '../constants';
 import { PAPER_LABEL, SIZE_LABEL, type TKey } from '../i18n';
 import type { Notebook, Orientation, PageSizeId, PaperType, StickyEl, TextEl, ToolId } from '../types';
 
@@ -89,24 +89,6 @@ const PANELS: { id: PanelId; label: TKey; icon: ReactNode }[] = [
 const KEY_TO_TOOL: Record<string, ToolId> = {
   p: 'pen', h: 'highlighter', e: 'eraser', l: 'lasso', t: 'text', n: 'sticky', g: 'hand', x: 'laser', m: 'measure',
 };
-
-/** Centimetre ruler that sits just above the page canvas. */
-function RulerOverlay({ pageW, scale }: { pageW: number; scale: number }) {
-  const step = PX_PER_CM * scale;
-  const count = Math.floor(pageW / PX_PER_CM);
-  const items: ReactNode[] = [];
-  for (let i = 0; i <= count * 2; i++) {
-    const cm = i / 2;
-    const major = i % 10 === 0;
-    const mid = i % 10 === 5;
-    items.push(
-      <i key={i} className={major ? 'major' : mid ? 'mid' : ''} style={{ left: `${cm * step}px` }}>
-        {major && cm > 0 ? cm : ''}
-      </i>,
-    );
-  }
-  return <div className="ed-ruler" aria-hidden="true" style={{ width: `${pageW * scale}px` }} data-testid="ruler">{items}</div>;
-}
 
 interface LayoutDialogProps {
   nb: Notebook;
@@ -191,21 +173,26 @@ export function Editor() {
   const renameNotebook = useStore(s => s.renameNotebook);
   const saveActiveNow = useStore(s => s.saveActiveNow);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const engineRef = useRef<EditorEngine | null>(null);
+  const stageHandleRef = useRef<StageHandle | null>(null);
+  const enginesRef = useRef(new Map<string, EditorEngine>());
+  const activeEngineRef = useRef<EditorEngine | null>(null);
   const [, force] = useReducer((c: number) => c + 1, 0);
 
   const [tool, setTool] = useState<ToolId>('pen');
   const [style, setStyle] = useState<EngineStyle>(loadStyle);
   const styleRef = useRef(style); styleRef.current = style;
   const toolRef = useRef(tool); toolRef.current = tool;
+  const toolChosenRef = useRef(false);
 
   const [pageIndex, setPageIndex] = useState(0);
   const pageIndexRef = useRef(0);
+  const [zoomPct, setZoomPct] = useState(100);
+  const [scrollRequest, setScrollRequest] = useState<{ page: number; nonce: number } | null>(null);
+  const scrollNonceRef = useRef(0);
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [studyInitial, setStudyInitial] = useState<StudyTab>('cards');
-  const [editingEl, setEditingEl] = useState<{ el: TextEl | StickyEl } | null>(null);
+  const [editingEl, setEditingEl] = useState<{ pageId: string; pageIndex: number; el: TextEl | StickyEl } | null>(null);
+  const editingRef = useRef(editingEl); editingRef.current = editingEl;
   const [moreOpen, setMoreOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [ruler, setRuler] = useState(false);
@@ -224,87 +211,58 @@ export function Editor() {
 
   const moreRef = useDismiss<HTMLDivElement>(moreOpen, useCallback(() => setMoreOpen(false), []));
 
-  // ------------------------------------------------------------------ engine lifecycle
+  // ------------------------------------------------------------------ continuous book engines
+  // Every mounted page has its own engine; the toolbar, shortcuts and exports act on the
+  // engine of the page currently being read (the one under the viewport).
+  const refreshActiveEngine = () => {
+    const cur = useStore.getState().active;
+    const pid = cur?.pages[pageIndexRef.current]?.id;
+    activeEngineRef.current = pid ? (enginesRef.current.get(pid) ?? null) : null;
+  };
+  const requestJump = (index: number) => {
+    scrollNonceRef.current += 1;
+    const nonce = scrollNonceRef.current;
+    setScrollRequest({ page: index, nonce });
+  };
+
+  // Open / notebook swap: reset transient UI and scroll to the requested (or preserved) page.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const eng = new EditorEngine(canvas, styleRef.current, {});
-    engineRef.current = eng;
-    lastActiveRef.current = null;
-    eng.setHost(stageRef.current);
-    eng.setTool(toolRef.current);
-    const st = useStore.getState();
-    const initial = st.active;
-    if (initial) {
+    if (!nb) return;
+    const sameNb = lastActiveIdRef.current === nb.id;
+    lastActiveRef.current = nb;
+    lastActiveIdRef.current = nb.id;
+    setEditingEl(null);
+    if (!sameNb) {
+      setPanel(null);
+      toolChosenRef.current = false;
       const hash = parseHash();
-      const wantPage = hash.id === initial.id ? hash.page : 0;
-      const target = clamp(wantPage, 0, Math.max(0, initial.pages.length - 1));
-      eng.setReadOnly(initial.cloud?.role === 'viewer');
-      lastActiveRef.current = initial; lastActiveIdRef.current = initial.id;
-      eng.setDocument(initial, target);
-      pageIndexRef.current = eng.getPageIndex();
-      setPageIndex(eng.getPageIndex());
-      st.setActivePageHash(eng.getPageIndex());
+      const want = hash.id === nb.id ? hash.page : 0;
+      const target = clamp(want, 0, Math.max(0, nb.pages.length - 1));
+      // PDFs open ready to scroll/swipe: native touch scrolling needs the hand tool; any pen
+      // can then be picked to write or highlight directly on the visible pages.
+      if (nb.pages.some(p => !!p.pdf)) setTool('hand');
+      pageIndexRef.current = target;
+      setPageIndex(target);
+      refreshActiveEngine();
+      requestJump(target);
+      useStore.getState().setActivePageHash(target);
+    } else {
+      const target = clamp(pageIndexRef.current, 0, Math.max(0, nb.pages.length - 1));
+      if (target !== pageIndexRef.current) { pageIndexRef.current = target; setPageIndex(target); }
+      force();
     }
     if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
-      (document as any).fonts.ready.then(() => { engineRef.current?.recompose(); }).catch(() => {});
+      (document as any).fonts.ready.then(() => {
+        for (const eng of enginesRef.current.values()) void eng.recompose();
+      }).catch(() => {});
     }
-    return () => {
-      eng.destroy();
-      engineRef.current = null;
-      lastActiveRef.current = null;
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Re-bind callbacks on every render so they always see fresh translations/state.
-  useEffect(() => {
-    const eng = engineRef.current; if (!eng) return;
-    eng.setCallbacks({
-      onStateChange: () => force(),
-      onMutate: () => useStore.getState().markActiveDirty(),
-      onEditElement: el => { setEditingEl({ el: deepClone(el) }); },
-      onEditFinished: () => setEditingEl(null),
-      onOpenLink: url => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } },
-      onNotice: code => {
-        const s = useStore.getState();
-        if (code === 'copied') s.toast('info', t('copied'));
-        else if (code === 'nothingToPaste') s.toast('info', t('nothingToPaste'));
-      },
-    });
-  });
-
-  // Follow store swaps (e.g. a notebook replaced after a sync pull or conflict resolution).
-  useEffect(() => {
-    const eng = engineRef.current;
-    if (!eng || !nb) return;
-    if (lastActiveRef.current === nb) return;
-    const sameNb = lastActiveIdRef.current === nb.id;
-    lastActiveRef.current = nb; lastActiveIdRef.current = nb.id;
-    setEditingEl(null);
-    if (!sameNb) setPanel(null);
-    const target = clamp(sameNb ? pageIndexRef.current : 0, 0, Math.max(0, nb.pages.length - 1));
-    eng.setReadOnly(nb.cloud?.role === 'viewer');
-    eng.setDocument(nb, target);
-    pageIndexRef.current = eng.getPageIndex();
-    setPageIndex(eng.getPageIndex());
-    if (sameNb) useStore.getState().setActivePageHash(eng.getPageIndex());
   }, [nb]);
 
   // Viewer (read-only) handling.
   useEffect(() => {
-    const eng = engineRef.current; if (!eng) return;
-    eng.setReadOnly(isViewer);
     if (isViewer && !VIEWER_TOOLS.includes(toolRef.current)) setTool('hand');
   }, [isViewer, nb?.id]);
-
-  useEffect(() => {
-    engineRef.current?.setTool(tool);
-  }, [tool]);
-
-  useEffect(() => {
-    engineRef.current?.setStyle(style);
-  }, [style]);
 
   useEffect(() => {
     try { localStorage.setItem(STYLE_KEY, JSON.stringify(style)); } catch { /* ignore */ }
@@ -323,15 +281,17 @@ export function Editor() {
   // ------------------------------------------------------------------ page navigation
   const goToPage = useCallback((i: number) => {
     const cur = useStore.getState().active;
-    const eng = engineRef.current;
-    if (!cur || !eng) return;
+    if (!cur) return;
     const target = clamp(i, 0, Math.max(0, cur.pages.length - 1));
-    if (editingEl) { eng.commitEdit(); setEditingEl(null); }
-    eng.setPageIndex(target);
+    const ed = editingRef.current;
+    if (ed) { enginesRef.current.get(ed.pageId)?.commitEdit(); setEditingEl(null); }
     pageIndexRef.current = target;
     setPageIndex(target);
+    refreshActiveEngine();
+    requestJump(target);
     useStore.getState().setActivePageHash(target);
-  }, [editingEl]);
+    force();
+  }, []);
 
   // ------------------------------------------------------------------ page operations (from Pages panel)
   const addPageAt = (i: number) => {
@@ -372,21 +332,15 @@ export function Editor() {
     let moved = i;
     void mutateActive(n => { moved = movePageBy(n, i, dir); });
     if (moved === i) return;
-    // Keep showing the same page content (engine's page index must follow the swap).
-    const eng = engineRef.current;
-    if (eng && target !== current) {
-      eng.setPageIndex(target);
-      pageIndexRef.current = target;
-      setPageIndex(target);
-      useStore.getState().setActivePageHash(target);
-    }
+    // Keep reading the same page content after the reorder.
+    if (target !== current) goToPage(target);
     toast('success', t('pagesReordered'));
   };
 
   const applyLayout = (opts: { paper: PaperType; size: PageSizeId; orientation: Orientation; target: number | 'all' }) => {
     if (!canEdit) return;
     void mutateActive(n => { applyPageLayout(n, opts); });
-    engineRef.current?.setPageIndex(pageIndexRef.current);
+    goToPage(pageIndexRef.current);
     toast('success', t('saved'));
   };
 
@@ -408,7 +362,7 @@ export function Editor() {
 
   // ------------------------------------------------------------------ image insert
   const insertImage = async (file: File) => {
-    const eng = engineRef.current;
+    const eng = activeEngineRef.current;
     if (!eng || !canEdit) return;
     setJob({ label: t('importingImage'), current: 0, total: 0 });
     try {
@@ -432,7 +386,7 @@ export function Editor() {
     const onKey = (e: KeyboardEvent) => {
       if (modal || present || layoutOpen || job) return;
       if (isEditableTarget(e.target)) return;
-      const eng = engineRef.current;
+      const eng = activeEngineRef.current;
       if (!eng) return;
       const key = e.key;
       const lower = key.toLowerCase();
@@ -445,9 +399,9 @@ export function Editor() {
         else if (lower === 'v') { if (canEdit) { e.preventDefault(); eng.paste(); } }
         else if (lower === 'd') { if (canEdit && eng.selectionCount() > 0) { e.preventDefault(); eng.duplicateSelection(); } }
         else if (lower === 's') { e.preventDefault(); void saveNow(); }
-        else if (key === '+' || key === '=') { e.preventDefault(); eng.zoomBy(1.15); }
-        else if (key === '-') { e.preventDefault(); eng.zoomBy(1 / 1.15); }
-        else if (key === '0') { e.preventDefault(); eng.fitWidth(); }
+        else if (key === '+' || key === '=') { e.preventDefault(); stageHandleRef.current?.zoomBy(1.15); }
+        else if (key === '-') { e.preventDefault(); stageHandleRef.current?.zoomBy(1 / 1.15); }
+        else if (key === '0') { e.preventDefault(); stageHandleRef.current?.fitWidth(); }
         return;
       }
       if (e.altKey) return;
@@ -459,9 +413,9 @@ export function Editor() {
       if (key === 'Escape') { eng.clearSelection(); setMoreOpen(false); return; }
       if (key === 'PageDown') { e.preventDefault(); goToPage(pageIndexRef.current + 1); return; }
       if (key === 'PageUp') { e.preventDefault(); goToPage(pageIndexRef.current - 1); return; }
-      if (key === '+' || key === '=') { eng.zoomBy(1.15); return; }
-      if (key === '-') { eng.zoomBy(1 / 1.15); return; }
-      if (key === '0') { eng.fitWidth(); return; }
+      if (key === '+' || key === '=') { stageHandleRef.current?.zoomBy(1.15); return; }
+      if (key === '-') { stageHandleRef.current?.zoomBy(1 / 1.15); return; }
+      if (key === '0') { stageHandleRef.current?.fitWidth(); return; }
       if (key === '?') { e.preventDefault(); setModal({ kind: 'shortcuts' }); return; }
       if (lower === 'r') { setRuler(v => !v); return; }
       if (lower === 'f') { setPresent(true); setMoreOpen(false); return; }
@@ -477,6 +431,7 @@ export function Editor() {
   // ------------------------------------------------------------------ hand-held callbacks
   const chooseTool = (next: ToolId) => {
     if (isViewer && !VIEWER_TOOLS.includes(next)) return;
+    toolChosenRef.current = true;
     setTool(next);
     setMoreOpen(false);
   };
@@ -498,29 +453,92 @@ export function Editor() {
   };
 
   const editPatch = (patch: Partial<TextEl> & Partial<StickyEl>) => {
-    engineRef.current?.updateEditing(patch as any);
-    setEditingEl(prev => (prev ? { el: { ...prev.el, ...patch } as TextEl | StickyEl } : prev));
+    const ed = editingRef.current;
+    if (!ed) return;
+    enginesRef.current.get(ed.pageId)?.updateEditing(patch as any);
+    setEditingEl(prev => (prev && prev.pageId === ed.pageId ? { ...prev, el: { ...prev.el, ...patch } as TextEl | StickyEl } : prev));
   };
   const dockActions = useMemo(() => ({
-    deleteSel: () => engineRef.current?.deleteSelection(),
-    duplicateSel: () => engineRef.current?.duplicateSelection(),
-    copySel: () => { engineRef.current?.copySelection(); },
-    paste: () => engineRef.current?.paste(),
-    front: () => engineRef.current?.bringToFront(),
-    back: () => engineRef.current?.sendToBack(),
-    deselect: () => engineRef.current?.clearSelection(),
-    commitEdit: () => { engineRef.current?.commitEdit(); setEditingEl(null); },
+    deleteSel: () => activeEngineRef.current?.deleteSelection(),
+    duplicateSel: () => activeEngineRef.current?.duplicateSelection(),
+    copySel: () => { activeEngineRef.current?.copySelection(); },
+    paste: () => activeEngineRef.current?.paste(),
+    front: () => activeEngineRef.current?.bringToFront(),
+    back: () => activeEngineRef.current?.sendToBack(),
+    deselect: () => activeEngineRef.current?.clearSelection(),
+    commitEdit: () => {
+      const ed = editingRef.current;
+      if (ed) enginesRef.current.get(ed.pageId)?.commitEdit();
+      else activeEngineRef.current?.commitEdit();
+      setEditingEl(null);
+    },
   }), []);
 
+  // ------------------------------------------------------------------ continuous stage wiring
+  const stageCallbacks: StageCallbacks = {
+    onRegisterEngine: (pageId, eng) => {
+      if (eng) enginesRef.current.set(pageId, eng); else enginesRef.current.delete(pageId);
+      const before = activeEngineRef.current;
+      refreshActiveEngine();
+      if (before !== activeEngineRef.current) force();
+    },
+    onActivePageChange: idx => {
+      const cur = useStore.getState().active;
+      if (!cur) return;
+      const target = clamp(idx, 0, Math.max(0, cur.pages.length - 1));
+      if (target === pageIndexRef.current) return;
+      pageIndexRef.current = target;
+      setPageIndex(target);
+      refreshActiveEngine();
+      useStore.getState().setActivePageHash(target);
+      force();
+    },
+    onInteract: idx => {
+      // Touching a visible page makes it the current page without scrolling.
+      const cur = useStore.getState().active;
+      if (!cur) return;
+      const target = clamp(idx, 0, Math.max(0, cur.pages.length - 1));
+      if (target === pageIndexRef.current) return;
+      pageIndexRef.current = target;
+      setPageIndex(target);
+      refreshActiveEngine();
+      useStore.getState().setActivePageHash(target);
+      force();
+    },
+    onEditElement: (pageId, idx, el) => { setEditingEl({ pageId, pageIndex: idx, el: deepClone(el) }); },
+    onEditFinished: pageId => {
+      setEditingEl(prev => (prev && prev.pageId === pageId ? null : prev));
+    },
+    onEditPatch: (pageId, patch) => {
+      enginesRef.current.get(pageId)?.updateEditing(patch as any);
+      setEditingEl(prev => (prev && prev.pageId === pageId ? { ...prev, el: { ...prev.el, ...patch } as TextEl | StickyEl } : prev));
+    },
+    onCommitEdit: pageId => {
+      enginesRef.current.get(pageId)?.commitEdit();
+      setEditingEl(prev => (prev && prev.pageId === pageId ? null : prev));
+    },
+    onCancelEdit: pageId => {
+      enginesRef.current.get(pageId)?.cancelEdit();
+      setEditingEl(prev => (prev && prev.pageId === pageId ? null : prev));
+    },
+    onMutate: () => useStore.getState().markActiveDirty(),
+    onOpenLink: url => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } },
+    onNotice: code => {
+      const st = useStore.getState();
+      if (code === 'copied') st.toast('info', t('copied'));
+      else if (code === 'nothingToPaste') st.toast('info', t('nothingToPaste'));
+    },
+    onEngineState: idx => { if (idx === pageIndexRef.current) force(); },
+    onZoomChange: pct => setZoomPct(pct),
+  };
+
   // ------------------------------------------------------------------ derived render data
-  const state = engineRef.current?.debugState();
-  const zoomPct = Math.round((engineRef.current?.getZoom() ?? 1) * 100);
+  const state = activeEngineRef.current?.debugState();
   const canUndo = state?.canUndo ?? false;
   const canRedo = state?.canRedo ?? false;
   const selCount = state?.selection ?? 0;
-  const canPaste = engineRef.current?.hasClipboard() ?? false;
-  const page = nb?.pages[pageIndex];
-  const cssScale = engineRef.current?.getCssScale() ?? 1;
+  const canPaste = activeEngineRef.current?.hasClipboard() ?? false;
+  const page = nb?.pages[Math.min(pageIndex, Math.max(0, (nb?.pages.length || 1) - 1))];
 
   useEffect(() => {
     if (panel !== 'pages') return;
@@ -563,8 +581,8 @@ export function Editor() {
       {panel === 'attach' && (
         <AttachPanel
           nb={nb} canEdit={canEdit} mutate={mutateActive}
-          onInsertLink={(linkTitle, url) => { engineRef.current?.insertLink(linkTitle, url); }}
-          onInsertText={text => { engineRef.current?.insertTextCard(text); }}
+          onInsertLink={(linkTitle, url) => { activeEngineRef.current?.insertLink(linkTitle, url); }}
+          onInsertText={text => { activeEngineRef.current?.insertTextCard(text); }}
         />
       )}
       {panel === 'study' && <StudyPanel nb={nb} canEdit={canEdit} mutate={mutateActive} initialTab={studyInitial} onTabChange={setStudyInitial} />}
@@ -610,14 +628,13 @@ export function Editor() {
         </div>
 
         <div className="ed-pagenav">
-          <button type="button" className="icon-btn sm" onClick={() => goToPage(pageIndex - 1)} disabled={pageIndex <= 0} aria-label={t('prevPage')} title={t('prevPage')} data-testid="page-prev">
-            <ChevronLeft size={18} className="rtl-flip" />
-          </button>
-          <button type="button" className="page-indicator" onClick={() => togglePanel('pages')} title={t('toolPages')} data-testid="page-indicator">
-            {t('pageOf', { current: pageIndex + 1, total: totalPages })}
-          </button>
-          <button type="button" className="icon-btn sm" onClick={() => goToPage(pageIndex + 1)} disabled={pageIndex >= totalPages - 1} aria-label={t('nextPage')} title={t('nextPage')} data-testid="page-next">
-            <ChevronRight size={18} className="rtl-flip" />
+          <button
+            type="button" className="page-indicator" onClick={() => togglePanel('pages')}
+            title={`${t('toolPages')} · ${t('quickJump')}`} aria-label={`${t('pageOf', { current: pageIndex + 1, total: totalPages })} — ${t('quickJump')}`}
+            data-testid="page-indicator" data-current={pageIndex + 1} data-total={totalPages}
+          >
+            <span>{t('pageOf', { current: pageIndex + 1, total: totalPages })}</span>
+            <ChevronDown size={14} aria-hidden="true" />
           </button>
           <button type="button" className="icon-btn sm desktop-only" onClick={() => addPageAt(pageIndex)} disabled={!canEdit} aria-label={t('addPage')} title={t('addPage')} data-testid="page-add">
             <Plus size={18} />
@@ -625,15 +642,15 @@ export function Editor() {
         </div>
 
         <div className="ed-top-actions desktop-only">
-          <button type="button" className="icon-btn" onClick={() => engineRef.current?.undo()} disabled={!canUndo || !canEdit} aria-label={t('toolUndo')} title={`${t('toolUndo')} (Ctrl+Z)`} data-testid="undo-btn"><Undo2 size={18} /></button>
-          <button type="button" className="icon-btn" onClick={() => engineRef.current?.redo()} disabled={!canRedo || !canEdit} aria-label={t('toolRedo')} title={`${t('toolRedo')} (Ctrl+Shift+Z)`} data-testid="redo-btn"><Redo2 size={18} /></button>
+          <button type="button" className="icon-btn" onClick={() => activeEngineRef.current?.undo()} disabled={!canUndo || !canEdit} aria-label={t('toolUndo')} title={`${t('toolUndo')} (Ctrl+Z)`} data-testid="undo-btn"><Undo2 size={18} /></button>
+          <button type="button" className="icon-btn" onClick={() => activeEngineRef.current?.redo()} disabled={!canRedo || !canEdit} aria-label={t('toolRedo')} title={`${t('toolRedo')} (Ctrl+Shift+Z)`} data-testid="redo-btn"><Redo2 size={18} /></button>
           <span className="top-sep" />
           <div className="zoom-group">
-            <button type="button" className="icon-btn sm" onClick={() => engineRef.current?.zoomBy(1 / 1.15)} aria-label={t('toolZoomOut')} title={t('toolZoomOut')} data-testid="zoom-out"><ZoomOut size={16} /></button>
-            <button type="button" className="zoom-value" onClick={() => engineRef.current?.fitWidth()} title={t('toolFit')} data-testid="zoom-reset">{t('zoomPercent', { value: zoomPct })}</button>
-            <button type="button" className="icon-btn sm" onClick={() => engineRef.current?.zoomBy(1.15)} aria-label={t('toolZoomIn')} title={t('toolZoomIn')} data-testid="zoom-in"><ZoomIn size={16} /></button>
-            <button type="button" className="icon-btn sm" onClick={() => engineRef.current?.fitWidth()} aria-label={t('toolFit')} title={t('toolFit')} data-testid="fit-width"><Maximize2 size={16} /></button>
-            <button type="button" className="icon-btn sm" onClick={() => engineRef.current?.fitPage()} aria-label={t('fitPage')} title={t('fitPage')} data-testid="fit-page"><Maximize size={16} /></button>
+            <button type="button" className="icon-btn sm" onClick={() => stageHandleRef.current?.zoomBy(1 / 1.15)} aria-label={t('toolZoomOut')} title={t('toolZoomOut')} data-testid="zoom-out"><ZoomOut size={16} /></button>
+            <button type="button" className="zoom-value" onClick={() => stageHandleRef.current?.fitWidth()} title={t('toolFit')} data-testid="zoom-reset">{t('zoomPercent', { value: zoomPct })}</button>
+            <button type="button" className="icon-btn sm" onClick={() => stageHandleRef.current?.zoomBy(1.15)} aria-label={t('toolZoomIn')} title={t('toolZoomIn')} data-testid="zoom-in"><ZoomIn size={16} /></button>
+            <button type="button" className="icon-btn sm" onClick={() => stageHandleRef.current?.fitWidth()} aria-label={t('toolFit')} title={t('toolFit')} data-testid="fit-width"><Maximize2 size={16} /></button>
+            <button type="button" className="icon-btn sm" onClick={() => stageHandleRef.current?.fitPage()} aria-label={t('fitPage')} title={t('fitPage')} data-testid="fit-page"><Maximize size={16} /></button>
           </div>
           <span className="top-sep" />
           <button type="button" className={`icon-btn ${ruler ? 'is-on' : ''}`} onClick={() => setRuler(v => !v)} aria-label={t('toolRuler')} aria-pressed={ruler} title={`${t('toolRuler')} (R)`} data-testid="ruler-toggle"><Ruler size={18} /></button>
@@ -647,8 +664,8 @@ export function Editor() {
         </div>
 
         <div className="ed-top-actions mobile-only">
-          <button type="button" className="icon-btn" onClick={() => engineRef.current?.undo()} disabled={!canUndo || !canEdit} aria-label={t('toolUndo')} data-testid="undo-btn-m"><Undo2 size={18} /></button>
-          <button type="button" className="icon-btn" onClick={() => engineRef.current?.redo()} disabled={!canRedo || !canEdit} aria-label={t('toolRedo')} data-testid="redo-btn-m"><Redo2 size={18} /></button>
+          <button type="button" className="icon-btn" onClick={() => activeEngineRef.current?.undo()} disabled={!canUndo || !canEdit} aria-label={t('toolUndo')} data-testid="undo-btn-m"><Undo2 size={18} /></button>
+          <button type="button" className="icon-btn" onClick={() => activeEngineRef.current?.redo()} disabled={!canRedo || !canEdit} aria-label={t('toolRedo')} data-testid="redo-btn-m"><Redo2 size={18} /></button>
           <button type="button" className="icon-btn" onClick={() => setPresent(true)} aria-label={t('toolPresent')}><Presentation size={18} /></button>
           <button type="button" className="icon-btn" onClick={() => setMoreOpen(v => !v)} aria-label={t('toolMore')} aria-haspopup="menu" aria-expanded={moreOpen} data-testid="more-btn-m"><MoreVertical size={18} /></button>
         </div>
@@ -714,37 +731,32 @@ export function Editor() {
           ))}
         </nav>
 
-        <div className="ed-stage" ref={stageRef} data-testid="stage">
-          <div className="ed-stage-inner">
-            <div className="canvas-wrap">
-              {ruler && page && <RulerOverlay pageW={page.w} scale={cssScale} />}
-              <canvas ref={canvasRef} className={`ed-canvas tool-${tool}`} data-testid="editor-canvas" />
-              {editingEl && (
-                <InlineEditor
-                  key={editingEl.el.id}
-                  el={editingEl.el}
-                  scale={cssScale}
-                  placeholder={editingEl.el.kind === 'sticky' ? t('stickyPlaceholder') : t('textPlaceholder')}
-                  onChangeText={text => editPatch({ text })}
-                  onCommit={() => { engineRef.current?.commitEdit(); setEditingEl(null); }}
-                  onCancel={() => { engineRef.current?.cancelEdit(); setEditingEl(null); }}
-                />
-              )}
-            </div>
+        <ContinuousStage
+          ref={stageHandleRef}
+          nb={nb}
+          revision={activeRev}
+          pageIndex={pageIndex}
+          tool={tool}
+          style={style}
+          readOnly={isViewer}
+          editing={editingEl}
+          ruler={ruler}
+          initialPage={pageIndexRef.current}
+          scrollRequest={scrollRequest}
+          callbacks={stageCallbacks}
+        />
+        {job && (
+          <div className="job-bar ed-job" role="status" aria-live="polite" data-testid="job-bar">
+            <Loader2 size={17} className="spin" />
+            <span className="job-label">{job.label}</span>
+            {job.total > 0 && (
+              <>
+                <div className="job-progress"><div className="job-progress-fill" style={{ width: `${Math.min(100, Math.round((job.current / job.total) * 100))}%` }} /></div>
+                <span className="job-count">{job.current}/{job.total}</span>
+              </>
+            )}
           </div>
-          {job && (
-            <div className="job-bar ed-job" role="status" aria-live="polite" data-testid="job-bar">
-              <Loader2 size={17} className="spin" />
-              <span className="job-label">{job.label}</span>
-              {job.total > 0 && (
-                <>
-                  <div className="job-progress"><div className="job-progress-fill" style={{ width: `${Math.min(100, Math.round((job.current / job.total) * 100))}%` }} /></div>
-                  <span className="job-count">{job.current}/{job.total}</span>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+        )}
 
         {panel && (
           <>

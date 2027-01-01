@@ -1,7 +1,7 @@
 import type { RuntimeConfig } from './types';
 
 /** Runtime configuration. Loaded from `<base>/config.json` (and optional VITE_* build variables). */
-let current: RuntimeConfig = { supabaseUrl: '', supabaseAnonKey: '', aiEnabled: false, appVersion: '3.0.0' };
+let current: RuntimeConfig = { supabaseUrl: '', supabaseAnonKey: '', aiEnabled: false, appVersion: '3.1.0' };
 
 export function getConfig(): RuntimeConfig { return current; }
 
@@ -23,7 +23,7 @@ export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
     supabaseUrl: cleanUrl,
     supabaseAnonKey: envKey || (typeof remote.supabaseAnonKey === 'string' ? remote.supabaseAnonKey.trim() : ''),
     aiEnabled: env.VITE_AI_ENABLED === 'true' || remote.aiEnabled === true,
-    appVersion: (typeof env.VITE_APP_VERSION === 'string' && env.VITE_APP_VERSION) || '3.0.0',
+    appVersion: (typeof env.VITE_APP_VERSION === 'string' && env.VITE_APP_VERSION) || '3.1.0',
   };
   return current;
 }

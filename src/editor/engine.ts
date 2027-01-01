@@ -33,6 +33,10 @@ export interface EngineCallbacks {
   onOpenLink?: (url: string) => void;
   onNotice?: (message: string) => void;
   onEditFinished?: () => void;
+  /** Pointer went down on this page (used by the book view to make it the active page). */
+  onInteract?: () => void;
+  /** The page finished composing and was painted to the visible canvas. */
+  onRender?: () => void;
 }
 
 type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
@@ -67,6 +71,12 @@ type Session =
 /** Module-level clipboard so elements can be copied between pages and notebooks. */
 let clipboard: El[] = [];
 
+/**
+ * Undo/redo stacks live outside the engine instances so history survives when a page engine is
+ * unmounted while scrolling far away in the continuous book view (and when it mounts again).
+ */
+const pageHistory = new Map<string, { u: El[][]; r: El[][] }>();
+
 export class EditorEngine {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -80,11 +90,14 @@ export class EditorEngine {
   private renderToken = 0;
   private raf = 0;
   private recomposeRaf = 0;
-  private history = new Map<string, { u: El[][]; r: El[][] }>();
 
   tool: ToolId = 'pen';
   style!: EngineStyle;
   readOnly = false;
+  /** True when this engine owns one page of the continuous vertical book view. */
+  bookMode = false;
+  /** While another gesture owns the screen (e.g. a two-finger pinch across pages) the engine ignores input. */
+  private externalGesture = false;
   zoom = 1;
   fitMode: 'width' | 'page' = 'width';
   private spaceDown = false;
@@ -120,10 +133,37 @@ export class EditorEngine {
 
   // ------------------------------------------------------------------ setup
 
+  /**
+   * Put the engine in continuous-book mode: the parent sizes the canvas through CSS, owns
+   * zooming/scrolling, and the engine handles only drawing/selection/erase on its own page.
+   */
+  setBookMode(v: boolean) {
+    this.bookMode = v;
+    // In book mode CSS classes drive touch-action (hand = native touch scrolling, tools = none).
+    this.canvas.style.touchAction = v ? '' : 'none';
+  }
+
+  /** Called by the book view when a multi-touch gesture starts or ends. */
+  setExternalGesture(active: boolean) {
+    this.externalGesture = active;
+  }
+
+  /** Cancel any in-progress pointer gesture without committing it (used before pinch/pan). */
+  interruptGesture() {
+    this.cur = null;
+    this.pointers.clear();
+    let restored = false;
+    if (this.drag) { this.restorePre(this.drag.pre); this.drag = null; restored = true; }
+    if (this.session?.kind === 'erase') { this.restorePre(this.session.pre); restored = true; }
+    this.session = null;
+    this.eraseCursor = null;
+    if (restored) void this.recompose(); else this.paint();
+  }
+
   setHost(host: HTMLElement | null) {
     if (this.ro) { this.ro.disconnect(); this.ro = null; }
     this.host = host;
-    if (!host) return;
+    if (!host || this.bookMode) return;
     this.ro = new ResizeObserver(() => { if (this.page) { this.applyCssSize(); } });
     this.ro.observe(host);
   }
@@ -137,9 +177,11 @@ export class EditorEngine {
     this.pageIndex = clamp(pageIndex, 0, Math.max(0, doc.pages.length - 1));
     this.selectedIds.clear();
     this.editingId = null; this.editState = null;
-    this.zoom = 1; this.fitMode = 'width';
-    if (this.host) { this.host.scrollTop = 0; this.host.scrollLeft = 0; }
-    this.applyCssSize();
+    if (!this.bookMode) {
+      this.zoom = 1; this.fitMode = 'width';
+      if (this.host) { this.host.scrollTop = 0; this.host.scrollLeft = 0; }
+      this.applyCssSize();
+    }
     void this.recompose();
     this.notify();
   }
@@ -150,8 +192,10 @@ export class EditorEngine {
     this.abortGestures();
     this.pageIndex = clamp(i, 0, this.doc.pages.length - 1);
     this.selectedIds.clear();
-    if (this.host) this.host.scrollTop = 0;
-    this.applyCssSize();
+    if (!this.bookMode) {
+      if (this.host) this.host.scrollTop = 0;
+      this.applyCssSize();
+    }
     void this.recompose();
     this.notify();
   }
@@ -180,11 +224,11 @@ export class EditorEngine {
 
   private stack() {
     const p = this.page!;
-    if (!this.history.has(p.id)) this.history.set(p.id, { u: [], r: [] });
-    return this.history.get(p.id)!;
+    if (!pageHistory.has(p.id)) pageHistory.set(p.id, { u: [], r: [] });
+    return pageHistory.get(p.id)!;
   }
-  canUndo() { return !!this.page && (this.history.get(this.page.id)?.u.length || 0) > 0; }
-  canRedo() { return !!this.page && (this.history.get(this.page.id)?.r.length || 0) > 0; }
+  canUndo() { return !!this.page && (pageHistory.get(this.page.id)?.u.length || 0) > 0; }
+  canRedo() { return !!this.page && (pageHistory.get(this.page.id)?.r.length || 0) > 0; }
   private pushSnapshot(pre: El[]) {
     const h = this.stack();
     h.u.push(pre);
@@ -235,6 +279,7 @@ export class EditorEngine {
   }
   private applyCssSize() {
     const p = this.page; if (!p) return;
+    if (this.bookMode) return; // the continuous book view sizes the canvas from its layout
     const cssW = Math.round(this.computeBaseWidth() * this.zoom);
     this.canvas.style.width = cssW + 'px';
     this.canvas.style.height = Math.round(cssW * (p.h / p.w)) + 'px';
@@ -272,6 +317,7 @@ export class EditorEngine {
     } catch (err) { console.warn('Page compose failed', err); }
     if (token !== this.renderToken) return;
     this.paint();
+    this.callbacks.onRender?.();
   }
 
   private schedulePaint() {
@@ -629,7 +675,9 @@ export class EditorEngine {
   private onKeyUp = (e: KeyboardEvent) => { if (e.code === 'Space') this.setSpaceDown(false); };
 
   private onPointerDown = (e: PointerEvent) => {
+    if (this.externalGesture) return; // a pinch / two-finger pan is being handled by the book view
     const p = this.page; if (!p) return;
+    this.callbacks.onInteract?.();
     if (this.editingId) { this.commitEdit(); }
     if (e.pointerType === 'pen') this.penCount++;
     if (e.pointerType === 'touch' && this.penCount > 0) return; // palm rejection while a stylus is near
@@ -639,7 +687,8 @@ export class EditorEngine {
     if (this.pointers.size === 2) {
       if (this.cur) this.cur = null;
       if (this.drag) { this.restorePre(this.drag.pre); this.drag = null; }
-      if (this.session?.kind === 'erase') this.session = null;
+      if (this.session?.kind === 'erase') { this.restorePre(this.session.pre); this.session = null; }
+      if (this.bookMode) return; // the book view owns multi-touch zoom / pan
       const [a, b] = [...this.pointers.values()];
       this.session = {
         kind: 'pinch', startDist: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), startZoom: this.zoom,
@@ -655,9 +704,8 @@ export class EditorEngine {
 
     // Pan with hand tool, space bar or middle mouse button.
     if (this.tool === 'hand' || this.spaceDown || e.button === 1) {
-      if (this.tool === 'hand' && e.pointerType === 'mouse' && e.button === 0 && this.readOnly) {
-        // In read-only mode a click on a link should still open it.
-      }
+      // In the book view, touch swipes with the hand tool are native scrolls (momentum included).
+      if (this.bookMode && this.tool === 'hand' && !this.spaceDown && e.pointerType === 'touch') return;
       try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       this.session = { kind: 'pan', id: e.pointerId, startX: e.clientX, startY: e.clientY, scrollLeft: this.host?.scrollLeft || 0, scrollTop: this.host?.scrollTop || 0 };
       this.canvas.style.cursor = 'grabbing';
@@ -810,6 +858,7 @@ export class EditorEngine {
   }
 
   private onPointerMove = (e: PointerEvent) => {
+    if (this.externalGesture) return;
     const p = this.page; if (!p) return;
     if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     const sess = this.session;

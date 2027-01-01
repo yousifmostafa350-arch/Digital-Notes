@@ -39,7 +39,7 @@ All tools are implemented in `src/editor/engine.ts` and really edit the page mod
 - **Text**: tap to place, inline textarea overlay with font family (sans, serif, handwritten, mono, Arabic), size, weight, italic, alignment and colour; tap existing text to edit.
 - **Sticky notes**: coloured notes with inline editing.
 - **Images**: insert images from the device (downscaled client-side for storage), select/move/resize/rotate. Images and other assets are stored as blobs in IndexedDB (and synced to cloud storage when cloud is configured).
-- **Laser pointer**, **scroll & pan** hand tool, two-finger pinch zoom and space-drag panning, fit-width / fit-page zoom, zoom steps.
+- **Laser pointer**, **scroll & pan** hand tool, two-finger pinch zoom and space-drag panning, fit-width / fit-page zoom, zoom steps — all working inside the continuous vertical book view.
 - **Undo / redo** with per-page history snapshots, **copy / paste / duplicate / delete** of selected elements, **presentation mode** (full-screen read-only viewer with arrow-key navigation).
 - **Ruler overlay** (cm/inches follows the measure unit), page thumbnails panel.
 - **Pages**: add page after current, duplicate, reorder, delete (with confirmation), page layout dialog (paper, size, orientation, apply to current or all pages — fixed-background PDF/image pages keep their own size).
@@ -47,8 +47,11 @@ All tools are implemented in `src/editor/engine.ts` and really edit the page mod
 
 ### 4. PDF workflow
 - **Import PDF** from the library (or drag & drop where supported). Each PDF page becomes a notebook page with its text layer extracted and stored for notebook search. The original PDF is saved once as a binary asset, so multi-page imports don't duplicate data.
+- **Continuous book reader**: all pages are stacked vertically in one smooth scroll view (no next/previous arrow buttons). Swipe up/down on touch or scroll with the mouse/wheel to move through pages like a digital book. Pages keep their original PDF proportions and are virtualised — only the pages near the viewport are mounted and rasterised, with their own undo/redo history — so large PDFs stay responsive.
+- **Compact page indicator**: the top bar shows `Page X of Y` and updates automatically while scrolling; tapping it opens the Pages panel for quick jumps, adding, duplicating, reordering or deleting pages.
+- **Zoom while reading**: pinch with two fingers, `Ctrl/⌘ + wheel`, the floating mobile zoom pill, or the desktop zoom group (zoom in/out, fit width, fit page). Zoom is anchored around the viewport centre / pinch midpoint and pages remain readable and scrollable at every zoom level (35 %–400 %).
+- **Annotate while reading**: the pen, highlighter and every other tool stay available. PDF notebooks open with the Scroll & pan tool so touch drags scroll natively; tap any pen/highlighter to write or highlight directly on any visible page — each page has independent ink, text, sticky notes and history. Plain notebooks still open with the pen tool.
 - **PDF page backgrounds** are rasterised with `pdfjs-dist` in a bundled worker at 1600 px wide and cached in a bounded LRU cache (6 pages in memory) so large PDFs don't freeze the app; pages are rendered on demand.
-- **Annotate** any PDF page with every editor tool. Annotations persist above the PDF background.
 - **Export as PDF** for the whole notebook or a single page via `jsPDF`: each page (PDF background, paper template, ink, shapes, text, stickies, images, measures, links) is composed to an image at 2× and embedded. A progress job bar is shown and errors are reported honestly in a toast.
 
 ### 5. Productivity tools
