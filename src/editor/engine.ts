@@ -79,6 +79,7 @@ export class EditorEngine {
   private base: HTMLCanvasElement = document.createElement('canvas');
   private renderToken = 0;
   private raf = 0;
+  private recomposeRaf = 0;
   private history = new Map<string, { u: El[][]; r: El[][] }>();
 
   tool: ToolId = 'pen';
@@ -276,6 +277,16 @@ export class EditorEngine {
   private schedulePaint() {
     if (this.raf) return;
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(); });
+  }
+
+  /**
+   * Coalesced re-composition for gestures that mutate committed elements (erasing, moving,
+   * resizing, rotating). `paint()` only blits the cached base image, so without this the
+   * canvas would keep showing the pre-gesture page until something else triggered a compose.
+   */
+  private scheduleRecompose() {
+    if (this.recomposeRaf) return;
+    this.recomposeRaf = requestAnimationFrame(() => { this.recomposeRaf = 0; void this.recompose(); });
   }
 
   paint() {
@@ -600,11 +611,13 @@ export class EditorEngine {
 
   private abortGestures() {
     this.cur = null;
-    if (this.drag) { this.restorePre(this.drag.pre); this.drag = null; }
-    if (this.session?.kind === 'erase') { this.restorePre(this.session.pre); }
+    let restored = false;
+    if (this.drag) { this.restorePre(this.drag.pre); this.drag = null; restored = true; }
+    if (this.session?.kind === 'erase') { this.restorePre(this.session.pre); restored = true; }
     this.session = null;
     this.eraseCursor = null;
-    this.paint();
+    // A cancelled erase/drag may already have been composed mid-gesture; re-compose the restored page.
+    if (restored) void this.recompose(); else this.paint();
   }
   private restorePre(pre: El[]) { if (this.page) this.page.elements = pre; }
 
@@ -792,7 +805,7 @@ export class EditorEngine {
     if (changed) {
       sess.changed = true;
       p.elements = next;
-      this.schedulePaint();
+      this.scheduleRecompose();
     }
   }
 
@@ -918,7 +931,7 @@ export class EditorEngine {
         if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
         if (Math.abs(dx) + Math.abs(dy) > 0.2) d.moved = true;
         this.replaceById(d.orig.map(el => translateElement(el, dx, dy)));
-        this.schedulePaint();
+        this.scheduleRecompose();
       } else if (d.kind === 'resize') {
         const b = d.bounds;
         const W = Math.max(1, b.x1 - b.x0), H = Math.max(1, b.y1 - b.y0);
@@ -939,7 +952,7 @@ export class EditorEngine {
         sx = Math.max(0.04, Math.min(20, sx)); sy = Math.max(0.04, Math.min(20, sy));
         if (Math.abs(sx - 1) + Math.abs(sy - 1) > 0.002) d.moved = true;
         this.replaceById(d.orig.map(el => scaleElement(el, ox, oy, sx, sy)));
-        this.schedulePaint();
+        this.scheduleRecompose();
       } else if (d.kind === 'rotate') {
         const ang = Math.atan2(q[1] - d.center[1], q[0] - d.center[0]);
         let deg = ((ang - d.startAngle) * 180) / Math.PI;
@@ -948,7 +961,7 @@ export class EditorEngine {
         while (deg > 180) deg -= 360; while (deg <= -180) deg += 360;
         if (Math.abs(deg) > 0.05) d.moved = true;
         this.replaceById(d.orig.map(el => rotateElement(el, d.center[0], d.center[1], deg)));
-        this.schedulePaint();
+        this.scheduleRecompose();
       }
     }
   };
@@ -967,11 +980,14 @@ export class EditorEngine {
       if (sess.id !== e.pointerId) return;
       this.session = null;
       // Touch and pen lift off the page, so the eraser ring must disappear (mouse keeps it as a hover cursor).
-      if (e.pointerType !== 'mouse') { this.eraseCursor = null; this.paint(); }
+      if (e.pointerType !== 'mouse') this.eraseCursor = null;
       if (sess.changed && this.page) {
         this.pushSnapshot(sess.pre);
+        void this.recompose();
         this.notify();
         this.callbacks.onMutate?.();
+      } else {
+        this.paint();
       }
       return;
     }
@@ -1002,12 +1018,13 @@ export class EditorEngine {
       const d = this.drag; this.drag = null;
       if (d.moved) {
         this.pushSnapshot(d.pre);
+        void this.recompose();
         this.notify();
         this.callbacks.onMutate?.();
       } else {
         // click inside selection without moving: keep selection; clicking an already-selected item in a multi-selection keeps it
+        this.paint();
       }
-      this.paint();
       return;
     }
   };
@@ -1029,6 +1046,7 @@ export class EditorEngine {
     this.abortGestures();
     this.renderToken++;
     if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.recomposeRaf) cancelAnimationFrame(this.recomposeRaf);
     if (this.laserLoop) cancelAnimationFrame(this.laserLoop);
     if (this.ro) this.ro.disconnect();
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);

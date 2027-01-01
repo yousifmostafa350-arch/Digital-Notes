@@ -116,6 +116,11 @@ All items below were exercised in the running production build at `http://127.0.
 5. **Export failure toast showed a missing translation placeholder** — Settings export error now uses `t('exportFailed', { reason })`.
 6. **Theme/language flash on reload** — added pre-paint bootstrap (`dn_ui` in localStorage + inline script in `index.html`) alongside `applyDocument`.
 7. Earlier in the build: white-screen after PDF import, PDF worker bundling, layout/dimension mismatches, hit-testing and eraser-splitting edge cases were covered by unit tests and fixes.
+8. **Eraser, move, resize and rotate did not repaint live (post-release fix, reported by the user).** `paint()` only blits the cached composed page (`this.base`), and the erase gesture / lasso drags mutated `page.elements` and called `schedulePaint()` (or nothing) without ever re-running `composePage`. The eraser therefore removed geometry in the data model (the DB showed split strokes) but the canvas kept showing the old ink, both during the stroke and after lifting the finger, until an unrelated action (new stroke, undo…) triggered a recompose. Lasso move/resize/rotate had the same stale-canvas problem until pointer-up persisted (and even then stayed stale). Fixed in `src/editor/engine.ts`:
+   - new coalesced `scheduleRecompose()` (rAF-throttled `recompose()`) used by `eraseAt()` and by drag move/resize/rotate `pointermove`;
+   - `pointerup` of the erase and drag gestures now calls `recompose()` directly (so the final state is correct even if rAF is throttled);
+   - `abortGestures()` re-composes when it restores a cancelled gesture, and `destroy()` cancels any pending recompose frame.
+   Re-verified on the production build (mobile viewport, preview server): partial erase of a pen stroke painted the gap live mid-drag and left canvas pixels only on the two surviving pieces after pointer-up (left 2,368 px, gap 0, right 2,013 px; IndexedDB held 2 strokes); stroke-mode erase removed the whole stroke from canvas and DB; lasso move showed the stroke at the new position during the drag (old region 0 px, new region 4,743 px) and persisted after pointer-up.
 
 ---
 
